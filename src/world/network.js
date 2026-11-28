@@ -11,6 +11,7 @@ import { mulberry } from '../util/noise.js';
 export const STEP = 2;
 
 const dirVec = i => new THREE.Vector2(Math.cos(i * SECTOR), -Math.sin(i * SECTOR));
+const ringPt = (a, r) => { const d = dirVec(a); return new THREE.Vector2(d.x * r, d.y * r); };
 const at = (i, r, side = 0) => {
   const d = dirVec(i), n = new THREE.Vector2(-d.y, d.x);
   return new THREE.Vector2(d.x * r + n.x * side, d.y * r + n.y * side);
@@ -143,6 +144,7 @@ export class Network {
     this.edge('J4', 'J5', { tA: dirVec(4), tB: dirVec(5), straight: true, kind: 'link', k0: 1.4, k1: 1.0, brA: true, brB: true });
     this.edge('K5', 'K4', { tA: dirVec(5), tB: dirVec(4), straight: true, kind: 'link', k0: 1.4, k1: 0.8, brA: true, brB: true });
     this.labyrinth();
+    this.ceinture();
   }
 
   // Coupe l'arête e (géométrie inchangée) au point le plus proche du rayon r : crée le noeud `id` (aiguillage).
@@ -205,6 +207,54 @@ export class Network {
       const src = `Q${i}`;
       this.edge(src, dst, { tA: tg(src), tB: tg(dst), straight: true, kind: 'link', k0: 1.3, k1: 1.0, brA: true, brB: true });
     }
+  }
+
+  // --- La Grande Ceinture + raquettes de retournement (plus jamais besoin de « R » pour repartir).
+  // Mondes du labyrinthe (0,1,2,3,6,7), repère local (r le long de l'axe, s latéral, + vers le monde i-1) :
+  //  * V_i (1110) : 4 voies — ligne, épi (côté -, sortant) et départ de la Ceinture (côté -, ENTRANT) vers le monde i+1 ;
+  //  * L_i (1060) : arrivée de la Ceinture depuis le monde i-1 (côté +, sortant) + retour de la raquette du terminus ;
+  //  * O_i (1235) : départ de la raquette du terminus (côté +), le bout de voie T_i (butoir) reste en ligne droite ;
+  //  * X_i : l'épi se termine en boucle (ballon) X_i -> D_i -> X_i au lieu d'un butoir.
+  // Tour du monde sans marche arrière : arrivée sortante en L_i -> raquette (ou terminus/épi) -> retour entrant -> V_i -> Ceinture.
+  ceinture() {
+    const v2 = (i, r, s) => at(i, r, s), V = (x, y) => new THREE.Vector2(x, y);
+    const mainOut = id => { const n = this.nodes.get(id); const e = this.edges[n.edges.find(x => this.edges[x].kind === 'main' && this.edges[x].a === id)]; return V(e.tA.x, e.tA.z); };
+    const mainE = (a, b) => this.edges.find(e => e.a === a && e.b === b);
+    const NEW = [0, 1, 2, 3, 6, 7];
+    for (const i of NEW) {
+      const u = dirVec(i);
+      // épi -> ballon
+      const sp = mainE(`V${i}`, `D${i}`), D = this.nodes.get(`D${i}`);
+      D.edges.splice(D.edges.indexOf(sp.id), 1);
+      const X = v2(i, 1200, -36), tX = v2(i, 1262, -96).sub(X).normalize(), nX = V(-tX.y, tX.x);
+      this.node(`X${i}`, X, { kind: 'junction', world: i });
+      sp.b = `X${i}`; this.nodes.get(`X${i}`).edges.push(sp.id);
+      this.retrace(sp, { tA: u, tB: tX, via: [v2(i, 1155, -10)] });
+      const C = X.clone().addScaledVector(tX, 100), R = 62, P = f => C.clone().addScaledVector(tX, -Math.cos(f) * R).addScaledVector(nX, Math.sin(f) * R);
+      D.p.copy(C.clone().addScaledVector(tX, R));
+      const d2r = Math.PI / 180;
+      this.edge(`X${i}`, `D${i}`, { tA: tX, tB: nX.clone().negate(), via: [X.clone().addScaledVector(tX, 34).addScaledVector(nX, 12), P(70 * d2r), P(125 * d2r)], biome: i, kind: 'branch', brA: true });
+      this.edge(`D${i}`, `X${i}`, { tA: nX.clone().negate(), tB: tX.clone().negate(), via: [P(-125 * d2r), P(-70 * d2r), X.clone().addScaledVector(tX, 34).addScaledVector(nX, -12)], biome: i, kind: 'branch', brB: true });
+      // raquette du terminus (côté +)
+      const o = this.split(mainE(`V${i}`, `T${i}`), 1235, `O${i}`, { kind: 'junction', world: i });
+      const l = this.split(mainE(`U${i}`, `V${i}`), 1060, `L${i}`, { kind: 'junction', world: i });
+      const Cr = v2(i, 1238, 88);
+      this.edge(`O${i}`, `L${i}`, { tA: o.t, tB: l.t.clone().negate(), via: [v2(i, 1283, 30), v2(i, 1302, 88), v2(i, 1270, 142), v2(i, 1205, 150), v2(i, 1135, 92)], biome: i, kind: 'branch', brA: true, brB: true });
+      void Cr;
+    }
+    // Ceinture : V_i (sortie entrante côté -) -> L_{i+1} (arrivée sortante côté +)
+    for (const i of NEW) {
+      const j = (i + 1) % 8; if (!NEW.includes(j)) continue;
+      const tV = mainOut(`V${i}`).negate(), tL = mainOut(`L${j}`);
+      const mid = ringPt((i + 0.5), 1010);
+      this.edge(`V${i}`, `L${j}`, { tA: tV, tB: tL, via: [v2(i, 1050, -30), v2(i, 1010, -110), mid, v2(j, 990, 150), v2(j, 1010, 45)], biome: -1, kind: 'belt', brA: true, brB: true });
+    }
+  }
+  // re-trace la géométrie d'une arête existante (mêmes noeuds) avec de nouveaux points de passage
+  retrace(e, opts) {
+    const A = this.nodes.get(e.a), B = this.nodes.get(e.b), ctrl = [A.p.clone(), ...opts.via.map(v => v.clone()), B.p.clone()];
+    const { pts, L, n } = respace(hermite(ctrl, opts.tA, opts.tB, 1, 1));
+    e.pts = pts; e.len = L; e.step = L / n; e.tA = new THREE.Vector3(opts.tA.x, 0, opts.tA.y).normalize(); e.tB = new THREE.Vector3(opts.tB.x, 0, opts.tB.y).normalize();
   }
 
   // Applique une hauteur à chaque échantillon (lissée) via la fonction fournie.

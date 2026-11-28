@@ -58,6 +58,37 @@ function respace(dense) {
   return { pts, L, n };
 }
 
+// ---- géométrie exacte : arcs + alignements (rayon de courbure garanti)
+const V2 = (x, y) => new THREE.Vector2(x, y);
+const nrmH = h => V2(-Math.sin(h), Math.cos(h)); // normale « + » (sens trigo de h)
+// suite d'arcs [signe (+1 = h croissant), rayon, angle en degrés] ; rayon 0 = alignement de longueur `angle`
+function arcs(P, h, list) {
+  const out = [new THREE.Vector3(P.x, 0, P.y)]; let x = P.x, z = P.y;
+  for (const [sg, R, A] of list) {
+    if (!R) { const n = Math.ceil(A / 0.5); for (let k = 1; k <= n; k++) out.push(new THREE.Vector3(x + Math.cos(h) * A * k / n, 0, z + Math.sin(h) * A * k / n)); x += Math.cos(h) * A; z += Math.sin(h) * A; continue; }
+    const a = A * Math.PI / 180, c = V2(x, z).addScaledVector(nrmH(h), sg * R), n = Math.ceil(R * a / 0.5);
+    for (let k = 1; k <= n; k++) { const hh = h + sg * a * k / n, q = c.clone().addScaledVector(nrmH(hh), -sg * R); out.push(new THREE.Vector3(q.x, 0, q.y)); }
+    h += sg * a; const q = c.clone().addScaledVector(nrmH(h), -sg * R); x = q.x; z = q.y;
+  }
+  return out;
+}
+const TAU = Math.PI * 2, pmod = a => ((a % TAU) + TAU) % TAU;
+// chemin de Dubins CSC (s1, s2 = sens des deux arcs) de (P0, h0) à (P1, h1), rayon R ; null si impossible
+function dubins(P0, h0, P1, h1, R, s1, s2) {
+  const C0 = P0.clone().addScaledVector(nrmH(h0), s1 * R), C1 = P1.clone().addScaledVector(nrmH(h1), s2 * R), D = C1.clone().sub(C0), Dl = D.length(), phi = Math.atan2(D.y, D.x);
+  let hs;
+  if (s1 === s2) hs = phi; else { if (Dl < 2 * R) return null; hs = phi + Math.asin(2 * s1 * R / Dl); }
+  const T0 = C0.clone().addScaledVector(nrmH(hs), -s1 * R), T1 = C1.clone().addScaledVector(nrmH(hs), -s2 * R);
+  const a1 = pmod(s1 * (hs - h0)), a2 = pmod(s2 * (h1 - hs)), l = T1.distanceTo(T0);
+  const pts = arcs(P0, h0, [[s1, R, a1 * 180 / Math.PI], [0, 0, l], [s2, R, a2 * 180 / Math.PI]]);
+  pts.len = R * (a1 + a2) + l; return pts;
+}
+function dubinsBest(P0, h0, P1, h1, R) {
+  let best = null;
+  for (const [a, b] of [[1, 1], [-1, -1], [1, -1], [-1, 1]]) { const p = dubins(P0, h0, P1, h1, R, a, b); if (p && (!best || p.len < best.len)) best = p; }
+  return best;
+}
+
 export class Network {
   constructor(seed = 7) {
     this.nodes = new Map();
@@ -216,39 +247,45 @@ export class Network {
   //  * O_i (1235) : départ de la raquette du terminus (côté +), le bout de voie T_i (butoir) reste en ligne droite ;
   //  * X_i : l'épi se termine en boucle (ballon) X_i -> D_i -> X_i au lieu d'un butoir.
   // Tour du monde sans marche arrière : arrivée sortante en L_i -> raquette (ou terminus/épi) -> retour entrant -> V_i -> Ceinture.
+  // Géométrie exacte (arcs de cercle R >= 60 m + alignements, chemins de Dubins) : aucun rayon trop serré.
   ceinture() {
-    const v2 = (i, r, s) => at(i, r, s), V = (x, y) => new THREE.Vector2(x, y);
+    const v2 = (i, r, s) => at(i, r, s), V = (x, y) => new THREE.Vector2(x, y), hd = t => Math.atan2(t.y, t.x);
     const mainOut = id => { const n = this.nodes.get(id); const e = this.edges[n.edges.find(x => this.edges[x].kind === 'main' && this.edges[x].a === id)]; return V(e.tA.x, e.tA.z); };
     const mainE = (a, b) => this.edges.find(e => e.a === a && e.b === b);
     const NEW = [0, 1, 2, 3, 6, 7];
     for (const i of NEW) {
       const u = dirVec(i);
-      // épi -> ballon
+      // épi -> ballon : X_i -> D_i (moitié gauche) et D_i -> X_i (moitié droite)
       const sp = mainE(`V${i}`, `D${i}`), D = this.nodes.get(`D${i}`);
       D.edges.splice(D.edges.indexOf(sp.id), 1);
-      const X = v2(i, 1200, -36), tX = v2(i, 1262, -96).sub(X).normalize(), nX = V(-tX.y, tX.x);
+      const X = v2(i, 1190, -32), tX = v2(i, 1240, -82).sub(X).normalize();
       this.node(`X${i}`, X, { kind: 'junction', world: i });
       sp.b = `X${i}`; this.nodes.get(`X${i}`).edges.push(sp.id);
-      this.retrace(sp, { tA: u, tB: tX, via: [v2(i, 1155, -10)] });
-      const C = X.clone().addScaledVector(tX, 100), R = 62, P = f => C.clone().addScaledVector(tX, -Math.cos(f) * R).addScaledVector(nX, Math.sin(f) * R);
-      D.p.copy(C.clone().addScaledVector(tX, R));
-      const d2r = Math.PI / 180;
-      this.edge(`X${i}`, `D${i}`, { tA: tX, tB: nX.clone().negate(), via: [X.clone().addScaledVector(tX, 34).addScaledVector(nX, 12), P(70 * d2r), P(125 * d2r)], biome: i, kind: 'branch', brA: true });
-      this.edge(`D${i}`, `X${i}`, { tA: nX.clone().negate(), tB: tX.clone().negate(), via: [P(-125 * d2r), P(-70 * d2r), X.clone().addScaledVector(tX, 34).addScaledVector(nX, -12)], biome: i, kind: 'branch', brB: true });
-      // raquette du terminus (côté +)
+      this.retrace(sp, { tA: u, tB: tX, via: [v2(i, 1150, -8)] });
+      const half = arcs(X, hd(tX), [[-1, 62, 60], [1, 62, 150]]);
+      D.p.copy(V(half[half.length - 1].x, half[half.length - 1].z));
+      this.pathEdge(`X${i}`, `D${i}`, half, { biome: i, kind: 'branch', brA: true });
+      const back = arcs(D.p, hd(tX) + Math.PI / 2, [[1, 62, 150], [-1, 62, 60]]);
+      this.pathEdge(`D${i}`, `X${i}`, back, { biome: i, kind: 'branch', brB: true });
+      // raquette du terminus (côté +) : O_i -> L_i
       const o = this.split(mainE(`V${i}`, `T${i}`), 1235, `O${i}`, { kind: 'junction', world: i });
       const l = this.split(mainE(`U${i}`, `V${i}`), 1060, `L${i}`, { kind: 'junction', world: i });
-      const Cr = v2(i, 1238, 88);
-      this.edge(`O${i}`, `L${i}`, { tA: o.t, tB: l.t.clone().negate(), via: [v2(i, 1283, 30), v2(i, 1302, 88), v2(i, 1270, 142), v2(i, 1205, 150), v2(i, 1135, 92)], biome: i, kind: 'branch', brA: true, brB: true });
-      void Cr;
+      this.pathEdge(`O${i}`, `L${i}`, dubins(o.node.p, hd(o.t), l.node.p, hd(l.t) + Math.PI, 64, 1, -1), { biome: i, kind: 'branch', brA: true, brB: true });
     }
-    // Ceinture : V_i (sortie entrante côté -) -> L_{i+1} (arrivée sortante côté +)
+    // Ceinture : V_i (sortie entrante côté -) -> L_{i+1} (arrivée sortante côté +), par un point de passage tangent au cercle r = RB
     for (const i of NEW) {
       const j = (i + 1) % 8; if (!NEW.includes(j)) continue;
-      const tV = mainOut(`V${i}`).negate(), tL = mainOut(`L${j}`);
-      const mid = ringPt((i + 0.5), 1010);
-      this.edge(`V${i}`, `L${j}`, { tA: tV, tB: tL, via: [v2(i, 1050, -30), v2(i, 1010, -110), mid, v2(j, 990, 150), v2(j, 1010, 45)], biome: -1, kind: 'belt', brA: true, brB: true });
+      const pV = this.nodes.get(`V${i}`).p, pL = this.nodes.get(`L${j}`).p, hV = hd(mainOut(`V${i}`)) + Math.PI, hL = hd(mainOut(`L${j}`));
+      const am = -(i + 0.5) * SECTOR, RB = 1040, M = V(Math.cos(am) * RB, Math.sin(am) * RB), hM = am - Math.PI / 2; // sens horaire (vers i+1)
+      const p1 = dubinsBest(pV, hV, M, hM, 70), p2 = dubinsBest(M, hM, pL, hL, 70);
+      this.pathEdge(`V${i}`, `L${j}`, [...p1, ...p2.slice(1)], { biome: -1, kind: 'belt', brA: true, brB: true });
     }
+  }
+  // arête depuis une polyligne dense (géométrie déjà exacte)
+  pathEdge(a, b, dense, opts) {
+    const { pts, L, n } = respace(dense);
+    const tA = V2(pts[1].x - pts[0].x, pts[1].z - pts[0].z).normalize(), tB = V2(pts[n].x - pts[n - 1].x, pts[n].z - pts[n - 1].z).normalize();
+    return this.addEdge(a, b, pts, L, n, tA, tB, opts);
   }
   // re-trace la géométrie d'une arête existante (mêmes noeuds) avec de nouveaux points de passage
   retrace(e, opts) {

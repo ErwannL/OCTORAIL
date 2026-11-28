@@ -84,7 +84,7 @@ export class VoxelCollision {
       const X = smp[i], Y = smp[i + 1], Z = smp[i + 2];
       const y = e[1] * X + e[5] * Y + e[9] * Z + e[13];
       if (y > capY) continue;
-      if (fillFrom !== null) this._addSpan(e[0] * X + e[4] * Y + e[8] * Z + e[12], fillFrom, y, e[2] * X + e[6] * Y + e[10] * Z + e[14]);
+      if (fillFrom !== null) this._addSpan(e[0] * X + e[4] * Y + e[8] * Z + e[12], Math.min(fillFrom, y), y, e[2] * X + e[6] * Y + e[10] * Z + e[14]); // (géométrie centrée : le bas du volume est sous l'origine)
       else this._add(e[0] * X + e[4] * Y + e[8] * Z + e[12], y, e[2] * X + e[6] * Y + e[10] * Z + e[14]);
     }
   }
@@ -135,7 +135,7 @@ export class VoxelCollision {
           if (!reachable(m.elements[12], m.elements[14])) continue;
           if (Math.abs(m.determinant()) < 1e-9) continue; // instance masquée (échelle nulle)
           if (size.y * Math.hypot(m.elements[4], m.elements[5], m.elements[6]) < 0.4) continue; // caillou / touffe basse
-          this._addSamples(smp, m, (few || fill) ? Infinity : m.elements[13] + 3.2 * Math.cbrt(Math.abs(m.determinant())), fill ? m.elements[13] - 2 : null); // nombreux : tronc/base seulement ; volumes pleins remplis jusqu'au sol
+          this._addSamples(smp, m, (few || fill) ? Infinity : m.elements[13] + 3.2 * Math.cbrt(Math.abs(m.determinant())), fill ? m.elements[13] + Math.min(0, geo.boundingBox.min.y) * Math.hypot(m.elements[4], m.elements[5], m.elements[6]) - 2 : null); // nombreux : tronc/base seulement ; volumes pleins remplis jusqu'au sol
         }
       } else {
         if (!geo.boundingSphere) geo.computeBoundingSphere();

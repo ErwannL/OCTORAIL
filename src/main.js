@@ -328,7 +328,7 @@ function renderHints() {
 let meltProgress = 0, coldFaint = false, questGuard = false, phenoK = 0, lastFog = 1;
 
 // ------------------------------------------------------------------ Écran titre
-const BUILD = 'v43';
+const BUILD = 'v44';
 // --- mise à jour obligatoire (OCTORAIL.exe) : fenêtre aux couleurs du jeu, au-dessus de l'écran titre
 (function updateGate() {
   fetch('/update/info').then(r => r.ok ? r.json() : null).then(u => {

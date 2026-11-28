@@ -529,4 +529,10 @@ export default {
   "dorm.relaisSub": "The 8 robots will find their place here",
   "hud.left": "LEFT",
   "quote": "“{q}”",
+  "mis2.head": "Next guardian: <b>{code}</b> → home to <b>{home}</b>. <small>({n}/8 home)</small>",
+  "mis2.buy": "<small><b>Step 1/4</b> — At the Hub Counter (follow the compass), buy: {items}. You have {credits} ◈. To earn credits: read the ✦ plaques in the worlds (E, +20), collect nuggets and memory-ice, sell at the Counter.</small>",
+  "mis2.find": "<small><b>Step 2/4</b> — Go find it in <b>{stuck}</b> ({dir}): follow the <b>column of light</b> and the compass. Once there, hold [F].</small>",
+  "mis2.free": "<small><b>Step 3/4</b> — It\u2019s free! Park your train with {wagon} right next to it, step off and press [E].</small>",
+  "mis2.carry": "<small><b>Step 4/4</b> — It\u2019s on board: drive to its pedestal at the end of the line in <b>{home}</b> ({dir}) and stop next to it.</small>",
+  "mis2.cendre": "<small>CENDRE-0 will only come out once the 7 others are home. Bring the others back first.</small>",
 };

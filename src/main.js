@@ -324,7 +324,7 @@ function renderHints() {
 let meltProgress = 0, coldFaint = false, questGuard = false, phenoK = 0, lastFog = 1;
 
 // ------------------------------------------------------------------ Écran titre
-const BUILD = 'v41';
+const BUILD = 'v42';
 (function titleScreen() {
   { const v = document.createElement('div'); v.textContent = 'OCTORAIL ' + BUILD; v.style.cssText = 'position:fixed;right:10px;bottom:8px;font:12px Chakra Petch,sans-serif;color:#c8a25a;opacity:.75;z-index:99;pointer-events:none'; document.body.appendChild(v); }
   { const cr = document.querySelector('#title .credits'); let i = Math.floor(Math.random() * LOADING_TIPS.length); const tick = () => { if (cr && !started) { cr.textContent = t('quote', { q: LOADING_TIPS[i++ % LOADING_TIPS.length] }); setTimeout(tick, 6000); } }; tick(); }
@@ -861,19 +861,31 @@ function freeSheriff() {
 // --- missions en multijoueur : le joueur 1 suit la quête principale (Shérif, Ouest) ; chaque autre joueur a SON gardien à ramener,
 //     depuis SA gare (personne n'est envoyé au Western au début)
 const MISSION_BY_SLOT = [null, 5, 3, 1, 2, 7, 0, 6];
-function myMission() { if (!netc.online || !me.slot || !octuor) return null; const i = MISSION_BY_SLOT[me.slot % 8]; const g = octuor.G[i]; return g ? { i, g, st: octuor.status()[g.L.code] || 'lost' } : null; }
+const SOLO_ORDER = [1, 3, 2, 7, 5, 0, 6]; // après le Shérif : du plus simple au final (CENDRE-0 en dernier)
+function myMission() {
+  if (!octuor) return null;
+  let i;
+  if (netc.online && me.slot) i = MISSION_BY_SLOT[me.slot % 8];
+  else { if (STAGES[S.stage]?.id !== 'done') return null; const stt = octuor.status(); i = SOLO_ORDER.find(k => octuor.G[k] && stt[octuor.G[k].L.code] !== 'home'); if (i === undefined) return null; }
+  const g = octuor.G[i]; if (!g) return null;
+  const st = octuor.status()[g.L.code] || 'lost';
+  const missing = [...g.req.tools, g.req.wagon].filter(id => !S.owned[id]);
+  return { i, g, st, missing };
+}
 function missionText() {
-  const m = myMission(); if (!m) return null; const L = m.g.L, home = BIOMES[L.home], stuck = BIOMES[L.stuckIn], myQuay = BIOMES[STATIONS[me.slot % 8]];
-  const need = t('mis.need' + m.i);
-  const head = t('mis.head', { code: L.code, home: home.name });
-  if (m.st === 'lost') return head + t('mis.lost', { stuck: stuck.name, dir: stuck.dir, quay: myQuay.dir, need });
-  if (m.st === 'free') return head + t('mis.free', { wagon: need.split('+').pop().trim() });
-  if (m.st === 'carried') return head + t('mis.carried', { home: home.name, dir: home.dir });
+  const m = myMission(); if (!m) return null; const L = m.g.L, home = BIOMES[L.home], stuck = BIOMES[L.stuckIn];
+  const name = id => { const it = SHOP.find(x => x.id === id); return it ? `${it.icon} <b>${it.name}</b> (${it.price} ◈)` : id; };
+  const head = t('mis2.head', { code: L.code, home: home.name, n: octuor.status ? Object.values(octuor.status()).filter(x => x === 'home').length + (S.sheriff === 'home' ? 1 : 0) : 0 });
+  if (m.st === 'lost' && m.i === 6 && Object.values(octuor.status()).filter(x => x === 'home').length < 6) return head + t('mis2.cendre');
+  if (m.st === 'lost' && m.missing.length) return head + t('mis2.buy', { items: m.missing.map(name).join(' + '), credits: S.credits | 0 });
+  if (m.st === 'lost') return head + t('mis2.find', { stuck: stuck.name, dir: stuck.dir });
+  if (m.st === 'free') return head + t('mis2.free', { wagon: name(m.g.req.wagon) });
+  if (m.st === 'carried') return head + t('mis2.carry', { home: home.name, dir: home.dir });
   return t('mis.done', { code: L.code });
 }
 setInterval(() => { if (!started) return; const t = missionText(); if (t && t !== missionText.last) { missionText.last = t; ui.objective(t); } }, 1500);
 function objectivePos() {
-  { const m = myMission(); if (m) return m.st === 'carried' || m.st === 'home' ? m.g.pedPos : m.g.robot.position; }
+  { const m = myMission(); if (m) return m.st === 'carried' || m.st === 'home' ? m.g.pedPos : (m.st === 'lost' && m.missing.length ? hub.machines.shop.position : m.g.robot.position); }
   const st = STAGES[S.stage]?.id;
   if (st === 'gold') return net.nodes.get('J4').p && { x: net.nodes.get('J4').p.x, z: net.nodes.get('J4').p.y };
   if (st === 'buy' || st === 'gear') return hub.machines.shop.position;

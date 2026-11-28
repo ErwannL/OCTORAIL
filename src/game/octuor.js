@@ -65,7 +65,10 @@ export function createOctuor(ctx) {
     const robot = buildGuardian(i); robot.position.copy(spot); scene.add(robot);
     const ped = buildGuardianPedestal(i); ped.position.copy(pedPos); scene.add(ped);
     ped.rotation.y = Math.atan2(-pedPos.x, -pedPos.z);
-    G[i] = { robot, ped, spot, pedPos, prog: 0, L, req: REQ[i] };
+    // balise : colonne de lumière au-dessus du gardien égaré, visible de très loin (on sait où aller)
+    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.6, 320, 12, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(BIOMES[i].sun).lerp(new THREE.Color('#9fe8ff'), 0.5), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    beacon.position.set(spot.x, spot.y + 160, spot.z); beacon.userData.noCollide = true; beacon.userData.noCull = true; beacon.frustumCulled = false; scene.add(beacon);
+    G[i] = { robot, ped, spot, pedPos, prog: 0, L, req: REQ[i], beacon };
   }
   // CENDRE-0 se cache dans le poêle du saloon : on le pose au plus près de la ville de l'Ouest si elle existe
   if (G[6] && ctx.cendreSpot) { G[6].spot.copy(ctx.cendreSpot); G[6].robot.position.copy(ctx.cendreSpot); }
@@ -115,6 +118,7 @@ export function createOctuor(ctx) {
         } else if (s === 'home') { g.robot.position.copy(g.pedPos); g.robot.position.y += g.ped.userData.top ?? 0.56; g.robot.quaternion.copy(g.ped.quaternion); }
         else if (s === 'free') { /* attend au bord de la voie */ }
         g.robot.userData.update?.(dt, time, state);
+        if (g.beacon) { g.beacon.visible = s === 'lost' || s === 'free'; g.beacon.position.set(g.robot.position.x, g.robot.position.y + 160, g.robot.position.z); g.beacon.material.opacity = 0.22 + 0.12 * Math.sin(time * 2 + i); }
         g.ped.userData.setLit?.(s === 'home'); g.ped.userData.update?.(dt, time);
         const vis = g.robot.position.distanceTo(ctx.camPos()) < 900; g.robot.visible = vis;
       }

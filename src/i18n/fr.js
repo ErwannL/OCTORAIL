@@ -418,4 +418,10 @@ export default {
   "gpu.basic": "pilote Windows de base : installe le pilote graphique",
   "gpu.soft": "rendu logiciel",
   "quote": "« {q} »",
+  "mis2.head": "Gardien suivant : <b>{code}</b> → chez lui à <b>{home}</b>. <small>({n}/8 rentrés)</small>",
+  "mis2.buy": "<small><b>Étape 1/4</b> — Au Comptoir du Moyeu (suis la boussole), achète : {items}. Tu as {credits} ◈. Pour gagner des crédits : lis les plaques ✦ des mondes (E, +20), ramasse pépites et glace-mémoire, revends au Comptoir.</small>",
+  "mis2.find": "<small><b>Étape 2/4</b> — Va le chercher à <b>{stuck}</b> ({dir}) : suis la <b>colonne de lumière</b> et la boussole. Sur place, maintiens [F].</small>",
+  "mis2.free": "<small><b>Étape 3/4</b> — Il est libre ! Gare ton train avec {wagon} juste à côté de lui, descends et appuie sur [E].</small>",
+  "mis2.carry": "<small><b>Étape 4/4</b> — Il est à bord : roule jusqu\u2019à son piédestal au terminus de <b>{home}</b> ({dir}) et arrête-toi près de lui.</small>",
+  "mis2.cendre": "<small>CENDRE-0 ne sortira que quand les 7 autres seront rentrés. Ramène d\u2019abord les autres.</small>",
 };

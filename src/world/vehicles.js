@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Kit, MAT, G, mat, glow } from './kit.js';
+import { t } from '../i18n.js';
 
 const PI = Math.PI, H = PI / 2;
 
@@ -251,7 +252,7 @@ export function buildSteamLoco(tint = '#8b1e1e') {
   const roof = rk.build(); roof.children.forEach(m => { m.castShadow = true; }); g.add(roof);
 
   // plaque nominative de chaudière
-  const npm = brassPlate('nameplate', [['VIEILLE-', 40, 34], ['BOUILLOIRE', 38, 72]], 256, 108, '#2d5a3a');
+  const npm = brassPlate('nameplate', [[t('sign.plate1'), 40, 34], [t('sign.plate2'), 38, 72]], 256, 108, '#2d5a3a');
   for (const sd of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.6), npm); pl.position.set(sd * 1.0, 2.1, 1.0); pl.rotation.y = sd * H; pl.rotation.x = 0; pl.rotation.z = sd * 0.0; g.add(pl); }
   // foyer lumineux
   const fire = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.5), glow('#ff5a00', 3).clone()); fire.position.set(0, 1.85, cz + 1.08); fire.rotation.y = PI; g.add(fire);

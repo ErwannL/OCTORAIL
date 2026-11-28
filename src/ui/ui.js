@@ -1,4 +1,5 @@
 import { actionLabel, keyLabel } from '../game/settings.js';
+import { t } from '../i18n.js';
 const $ = id => document.getElementById(id);
 
 export class UI {
@@ -17,24 +18,24 @@ export class UI {
   // Remplace les jetons [E] [F] [H] [M] [Échap] par la touche réellement assignée
   kt(text) {
     if (!this.keys || !text) return text;
-    const map = { A: 'left', D: 'right', E: 'interact', F: 'action', H: 'whistle', M: 'map', 'Échap': 'pause' };
-    return text.replace(/\[(A|D|E|F|H|M|Échap)\]/g, (m, t) => '[' + actionLabel(this.keys, map[t]) + ']');
+    const map = { A: 'left', D: 'right', E: 'interact', F: 'action', H: 'whistle', M: 'map', 'Échap': 'pause', Esc: 'pause' };
+    return text.replace(/\[(A|D|E|F|H|M|Échap|Esc)\]/g, (m, t) => '[' + actionLabel(this.keys, map[t]) + ']');
   }
   // Appelé quand les touches changent : réécrit les libellés statiques
   setKeys(keys) {
     this.keys = keys; const L = a => actionLabel(keys, a);
     const mvk = i => ['forward', 'left', 'back', 'right'].map(a => keyLabel((keys[a] || [])[i] || (keys[a] || [])[0])).join('');
     const mv = [...new Set([mvk(0), mvk(1)])].join(' / ');
-    $('d-next').textContent = `▼ [${L('interact')}] / clic`;
-    for (const b of document.querySelectorAll('#shop .close')) b.textContent = `Fermer [${L('pause')}]`;
-    for (const b of document.querySelectorAll('#map .close')) b.textContent = `Fermer [${L('map')}]`;
-    $('title-hint').innerHTML = `Souris : regarder (clic pour capturer, ou maintenir clic droit) · ${mv} : bouger · ${L('interact')} : interagir · ${L('map')} : carte · ${L('whistle')} : sifflet · ${L('pause')} : pause · ${L('help')} : aide`;
+    $('d-next').textContent = t('ui.dnext', { k: L('interact') });
+    for (const b of document.querySelectorAll('#shop .close')) b.textContent = t('ui.close', { k: L('pause') });
+    for (const b of document.querySelectorAll('#map .close')) b.textContent = t('ui.close', { k: L('map') });
+    $('title-hint').innerHTML = t('title.hint', { mv, interact: L('interact'), map: L('map'), whistle: L('whistle'), pause: L('pause'), help: L('help') });
     $('help-body').innerHTML = [
-      ['Regarder', 'Souris · flèches · clic droit'],
-      ['Se déplacer', mv],
-      ['Sauter / frein', L('jump')], ['Courir', L('run')], ['Interagir · monter/descendre', L('interact')],
-      ['Pomper · pelleter · miner · fondre', L('action')], ['Sifflet', L('whistle')], ['Plan du réseau', L('map')], ['Pause / réglages', actionLabel(keys, 'pause', true)],
-      ['En cabine', `${L('forward')}/${L('back')} régulateur · ${L('left')}/${L('right')} aiguillage`], ['Aide', `${L('help')} ou ?`],
+      [t('help.look'), t('help.lookKeys')],
+      [t('help.move'), mv],
+      [t('help.jump'), L('jump')], [t('help.run'), L('run')], [t('help.interact'), L('interact')],
+      [t('help.action'), L('action')], [t('help.whistle'), L('whistle')], [t('help.map'), L('map')], [t('help.pause'), actionLabel(keys, 'pause', true)],
+      [t('help.cab'), t('help.cabKeys', { fw: L('forward'), bk: L('back'), left: L('left'), right: L('right') })], [t('help.help'), t('help.helpKeys', { k: L('help') })],
     ].map(([a, b]) => `<div><span>${a}</span><kbd>${b}</kbd></div>`).join('');
     this.cabSteam = null; $('objective').querySelector('#obj-text').dataset.h = '';
     this.lastPrompt = null;
@@ -64,7 +65,7 @@ export class UI {
   train(tr, cab) {
     this.show('train-panel', !!cab);
     if (!cab) return;
-    $('loco-name').textContent = tr.def.name + (tr.wagons.length ? ` + ${tr.wagons.length} wagon${tr.wagons.length > 1 ? 's' : ''}` : '');
+    $('loco-name').textContent = tr.def.name + (tr.wagons.length ? t(tr.wagons.length > 1 ? 'hud.wagonsPl' : 'hud.wagons', { n: tr.wagons.length }) : '');
     const kmh = Math.abs(tr.speed) * 3.6;
     $('speed').textContent = Math.round(kmh) + (tr.speed < -0.1 ? ' ◂' : '');
     $('speed-arc').style.strokeDashoffset = 126 - 126 * Math.min(1, Math.abs(tr.speed) / tr.def.maxSpeed);
@@ -75,14 +76,14 @@ export class UI {
     $('b-pump').style.width = ((tr.pumpPower || 0) * 100) + '%';
     const ex = tr.upcomingExits();
     $('switch').style.opacity = ex.length > 1 ? 1 : 0.45;
-    const swT = tr.switchText ? tr.switchText() : (tr.pref === 0 ? 'TOUT DROIT' : 'BIFURCATION');
+    const swT = tr.switchText ? tr.switchText() : (tr.pref === 0 ? t('hud.straight') : t('hud.branch'));
     $('sw').textContent = swT;
-    $('sw').style.color = swT === 'TOUT DROIT' ? 'var(--good)' : 'var(--warn)';
-    $('next-node').textContent = ex.length > 1 ? `Aiguillage dans ${Math.round(tr.distToNode())} m` : (ex.length === 0 ? `Butoir dans ${Math.round(tr.distToNode())} m` : '');
+    $('sw').style.color = swT === t('hud.straight') ? 'var(--good)' : 'var(--warn)';
+    $('next-node').textContent = ex.length > 1 ? t('hud.switchIn', { d: Math.round(tr.distToNode()) }) : (ex.length === 0 ? t('hud.bufferIn', { d: Math.round(tr.distToNode()) }) : '');
     const k = this.keys, L = (a, all) => actionLabel(k, a, all), K = t => `<kbd>${t}</kbd>`;
     const ck = steam
-      ? `${K(L('forward', true))} régulateur + &nbsp;${K(L('back'))} − / marche arrière &nbsp;${K(L('jump'))} frein<br>${K(L('action'))} pelleter du charbon &nbsp;${K(L('whistle'))} sifflet &nbsp;${K(L('interact'))} descendre`
-      : `${K(L('forward', true))} avant &nbsp;${K(L('back'))} arrière &nbsp;${K(L('action'))} POMPER (spam !) &nbsp;${K(L('jump'))} frein<br>${K(L('left'))}/${K(L('right'))} aiguillage &nbsp;${K(L('whistle'))} sifflet &nbsp;${K(L('interact'))} descendre`;
+      ? t('hud.cabSteam', { fw: K(L('forward', true)), bk: K(L('back')), jump: K(L('jump')), action: K(L('action')), whistle: K(L('whistle')), interact: K(L('interact')) })
+      : t('hud.cabDraisine', { fw: K(L('forward', true)), bk: K(L('back')), action: K(L('action')), jump: K(L('jump')), left: K(L('left')), right: K(L('right')), whistle: K(L('whistle')), interact: K(L('interact')) });
     if ($('cab-keys').dataset.h !== ck) { $('cab-keys').dataset.h = ck; $('cab-keys').innerHTML = ck; }
     $('sw-keys').textContent = `(${L('left')} / ${L('right')})`;
   }

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { Kit, G, MAT, mat, glow } from '../kit.js';
 import { mulberry } from '../../util/noise.js';
 import { WORLD_LORE } from '../../data/lore.js';
+import { t as tr } from '../../i18n.js';
 
 const PI = Math.PI, H = PI / 2;
 const AX = Math.atan2(-1, -1);              // axe du secteur (x = cos, z = sin) : Nord-Ouest
@@ -57,7 +58,7 @@ function dialTexture() {
   const R = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
   x.fillStyle = '#2a1c0a'; x.font = 'bold 44px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
   R.forEach((t, i) => { const a = i / 12 * PI * 2; x.fillText(t, 256 + Math.sin(a) * 170, 256 - Math.cos(a) * 170); });
-  x.font = 'italic 22px Georgia, serif'; x.fillStyle = '#6b4a1a'; x.fillText('Chronocline', 256, 330);
+  x.font = 'italic 22px Georgia, serif'; x.fillStyle = '#6b4a1a'; x.fillText(tr('sign.chrono'), 256, 330);
   x.strokeStyle = '#b08d3a'; x.lineWidth = 2; for (let r = 60; r < 130; r += 14) { x.beginPath(); x.arc(256, 256, r, 0, PI * 2); x.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
@@ -411,7 +412,7 @@ export function buildWorld(scene, terrain, net, ctx) {
         const x = dame.a.x + dame.side.x * s * 3.2 + dame.fwd.x * (1.2 + Math.sin(t * 2.3) * 0.5), z = dame.a.z + dame.side.z * s * 3.2 + dame.fwd.z * (1.2 + Math.sin(t * 2.3) * 0.5);
         dame.g.position.set(x, H0(x, z) + Math.abs(Math.sin(time * 9)) * 0.06, z);
         dame.g.rotation.y = Math.atan2(dame.side.x * dir, dame.side.z * dir) + Math.sin(time * 9) * 0.08;
-        if (onFoot && time - dame.say > 30 && Math.hypot(pl.pos.x - x, pl.pos.z - z) < 6) { dame.say = time; ctx.ui?.say?.([{ who: 'Dame Minute', icon: '⌛', color: '#c86b9a', text: LORE.npcs[0].lines[Math.floor(Math.random() * 2)] }]); }
+        if (onFoot && time - dame.say > 30 && Math.hypot(pl.pos.x - x, pl.pos.z - z) < 6) { dame.say = time; ctx.ui?.say?.([{ who: LORE.npcs[0].name, icon: '⌛', color: '#c86b9a', text: LORE.npcs[0].lines[Math.floor(Math.random() * 2)] }]); }
       }
       // --- Toi-d'avant
       { let n = 0;

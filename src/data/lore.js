@@ -299,3 +299,19 @@ export const LOADING_TIPS = [
   'Les Puces-souvenir de Néon-Bas contiennent des voix humaines. Lesquelles ?',
   'Mémoire effacée : c’est normal. Probablement.',
 ];
+
+// --- Localisation : en anglais, on recouvre les champs visibles par le joueur (voir lore.en.js)
+import { LANG } from '../i18n.js';
+import { WORLD_LORE_EN, HUB_LORE_EN, LOADING_TIPS_EN } from './lore.en.js';
+function overlay(dst, src) {
+  for (const k in src) {
+    if (Array.isArray(src[k]) && src[k].length && typeof src[k][0] === 'object' && Array.isArray(dst[k])) src[k].forEach((v, i) => { if (dst[k][i]) overlay(dst[k][i], v); });
+    else if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k]) && dst[k] && typeof dst[k] === 'object') overlay(dst[k], src[k]);
+    else dst[k] = src[k];
+  }
+}
+if (LANG === 'en') {
+  WORLD_LORE.forEach((w, i) => overlay(w, WORLD_LORE_EN.find(e => e.id === w.id) || {}));
+  overlay(HUB_LORE, HUB_LORE_EN);
+  LOADING_TIPS.splice(0, LOADING_TIPS.length, ...LOADING_TIPS_EN);
+}

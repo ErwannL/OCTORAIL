@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Kit, G, mat, MAT, glow } from './kit.js';
 import { textSprite } from './tracks.js';
 import { mulberry } from '../util/noise.js';
+import { t } from '../i18n.js';
 
 // Bâtiments « endormis » du Moyeu : ce qui se réveillera avec les prochains gardiens.
 // Bâchés, en ruine, couverts de toiles d'araignée… mais on voit qu'il y aura de la vie.
@@ -37,7 +38,7 @@ function cobweb(size = 1.2) {
 }
 
 function plaque(title, sub) {
-  const tex = textSprite([title, sub, 'se réveillera avec un gardien'], { w: 640, h: 256, bg: '#2a1f17', fg: '#e8d2a4', border: '#7a5a30', font: 'bold 52px Georgia' });
+  const tex = textSprite([title, sub, t('sign.wake')], { w: 640, h: 256, bg: '#2a1f17', fg: '#e8d2a4', border: '#7a5a30', font: 'bold 52px Georgia' });
   const grp = new THREE.Group();
   const board = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.3), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
   board.position.y = 1.55; grp.add(board);
@@ -57,7 +58,7 @@ export function buildDormant(scene, interact) {
     g.position.set(x, 0.25, z); g.rotation.y = angle - H; scene.add(g);
     const pl = plaque(name, sub); pl.position.set(0, 0, 5.2); g.add(pl);
     g.updateMatrixWorld(true);
-    interact.add({ id: 'dormant', pos: g.localToWorld(new THREE.Vector3(0, 0, 6.2)), r: 4, label: `[E] Examiner : ${name} — endormi`, info: sub });
+    interact.add({ id: 'dormant', pos: g.localToWorld(new THREE.Vector3(0, 0, 6.2)), r: 4, label: t('dorm.examine', { name }), name, info: sub });
     out.push(g);
   };
 
@@ -72,7 +73,7 @@ export function buildDormant(scene, interact) {
     const drape = new THREE.Mesh(drapeGeometry(3.6, 3.4, 2.4, 3), canvas); drape.castShadow = true; drape.receiveShadow = true; g.add(drape);
     // une roue dépasse du drap : c'est bien un wagon
     const wh = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.1, 8, 20), MAT.iron()); wh.position.set(3.75, 0.6, 1.2); wh.rotation.y = H; g.add(wh);
-  }, 'ATELIER DES WAGONS', 'Construire de nouveaux wagons');
+  }, t('dorm.atelier'), t('dorm.atelierSub'));
 
   // 2) Observatoire du réseau : coupole effondrée, échafaudage, lunette tombée
   place(PI * 1.42, 32, g => {
@@ -87,7 +88,7 @@ export function buildDormant(scene, interact) {
     g.add(k.build());
     const tarp = new THREE.Mesh(drapeGeometry(1.6, 2.6, 1.6, 7), canvas2); tarp.position.set(0.6, 0, -0.8); tarp.scale.setScalar(0.9); g.add(tarp);
     const w1 = cobweb(1.4); w1.position.set(-4.2, 4.4, -1.5); w1.rotation.set(0, H, -H); g.add(w1);
-  }, 'OBSERVATOIRE', 'Voir les 8 mondes et leurs phénomènes');
+  }, t('dorm.obs'), t('dorm.obsSub'));
 
   // 3) Serre des Bâtisseurs : verrière poussiéreuse, plantes mortes, toiles d'araignée
   place(PI * 1.68, 31, g => {
@@ -99,7 +100,7 @@ export function buildDormant(scene, interact) {
     for (let i = 0; i < 6; i++) { k.add(G.cyl(0.35, 0.28, 0.5, 8), mat('#8a5a3a'), { p: [-2.4 + i * 0.95, 0.65, (i % 2) - 0.5] }); k.add(G.cyl(0.02, 0.03, 1.1, 4), mat('#6a5a3a'), { p: [-2.4 + i * 0.95, 1.4, (i % 2) - 0.5], r: [0.4 - (i % 3) * 0.3, 0, 0.5] }); } // plantes mortes
     g.add(k.build());
     for (const [x, y, z, ry] of [[-3.15, 2.9, 2.0, 0], [3.15, 2.9, -2.0, PI], [0, 3.0, 2.05, 0]]) { const w = cobweb(1.1); w.position.set(x, y, z); w.rotation.set(0, ry, -H); g.add(w); }
-  }, 'SERRE DES BÂTISSEURS', 'Faire pousser de quoi nourrir l\'équipage');
+  }, t('dorm.serre'), t('dorm.serreSub'));
 
   // 4) Relais des gardiens : 8 niches vides sous des draps (une par robot)
   place(PI * 1.92, 31, g => {
@@ -112,7 +113,7 @@ export function buildDormant(scene, interact) {
     // la niche de Poussière-sur-Rail (Shérif-7) est découverte : une étoile y brille déjà
     const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.25, 0), glow('#ffd24a', 2)); star.position.set(-3.9 + 4 * 1.12, 1.7, -0.5); g.add(star);
     const w = cobweb(1.2); w.position.set(4.6, 3.7, -1.6); w.rotation.set(0, 0, PI); g.add(w);
-  }, 'RELAIS DES GARDIENS', 'Les 8 robots y retrouveront leur place');
+  }, t('dorm.relais'), t('dorm.relaisSub'));
 
   return out;
 }

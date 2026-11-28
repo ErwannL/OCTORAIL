@@ -1,21 +1,22 @@
 import * as THREE from 'three';
 import { WORLD_LORE, HUB_LORE } from '../data/lore.js';
 import { buildGuardian, buildGuardianPedestal } from '../world/guardians.js';
+import { t } from '../i18n.js';
 
 // L'OCTUOR : les 8 gardiens égarés (voir docs/LORE.md). SHÉRIF-7 (monde 4) garde sa quête historique dans main.js ;
 // ce module gère les 7 autres + les rayons du Moyeu + le final.
 // Cycle : 'lost' (coincé dans le mauvais monde) → [outil + maintenir F] → 'free' → [train avec le bon wagon à côté] →
 //         'carried' (dans le wagon) → [train près de son piédestal, dans son monde] → 'home' (rayon rallumé).
 const REQ = {
-  0: { tools: ['grappin'], wagon: 'plateau', verb: 'Soulever les enseignes au grappin-aimant' },
-  1: { tools: ['filet'], wagon: 'vitrine', verb: 'Lancer le filet' },
-  2: { tools: ['foreuse', 'treuil'], wagon: 'vitrine', verb: 'Forer la boue et treuiller' },
-  3: { tools: ['ancre'], wagon: 'vitrine', verb: 'Poser l\'ancre de gravité' },
-  5: { tools: [], wagon: 'cryo', verb: 'Décoller GIVRE-5 de la cire' },
-  6: { tools: [], wagon: 'vitrine', verb: 'Parler à CENDRE-0', needsAll: true },
-  7: { tools: ['stabilisateur', 'secateur'], wagon: 'vitrine', verb: 'Stabiliser le temps et couper le lierre' },
+  0: { tools: ['grappin'], wagon: 'plateau', verb: t('oct.verb0') },
+  1: { tools: ['filet'], wagon: 'vitrine', verb: t('oct.verb1') },
+  2: { tools: ['foreuse', 'treuil'], wagon: 'vitrine', verb: t('oct.verb2') },
+  3: { tools: ['ancre'], wagon: 'vitrine', verb: t('oct.verb3') },
+  5: { tools: [], wagon: 'cryo', verb: t('oct.verb5') },
+  6: { tools: [], wagon: 'vitrine', verb: t('oct.verb6'), needsAll: true },
+  7: { tools: ['stabilisateur', 'secateur'], wagon: 'vitrine', verb: t('oct.verb7') },
 };
-const TOOL_NAMES = { grappin: 'grappin-aimant', filet: 'lance-filet', foreuse: 'foreuse à vapeur', treuil: 'treuil', ancre: 'ancre de gravité', stabilisateur: 'stabilisateur temporel', secateur: 'sécateur', plateau: 'wagon-plateau', vitrine: 'wagon-vitrine', cryo: 'cryo-wagon' };
+const TOOL_NAMES = Object.fromEntries(['grappin', 'filet', 'foreuse', 'treuil', 'ancre', 'stabilisateur', 'secateur', 'plateau', 'vitrine', 'cryo'].map(k => [k, t('tool.' + k)]));
 
 export function createOctuor(ctx) {
   const { scene, terrain, net, BIOMES } = ctx;
@@ -87,18 +88,18 @@ export function createOctuor(ctx) {
         const d = g.robot.position.distanceTo(player.pos); if (d > 6) continue;
         if (s === 'free') {
           const need = g.req.wagon, w = wagonOf(ctx.train(), need);
-          if (w && ctx.train().head.distanceTo(g.robot.position) < 45) { if (pressE) { setSt(i, 'carried'); say(i, 'carried'); ctx.audio.clunk?.(); } return `[E] Charger ${g.L.code} dans le ${TOOL_NAMES[need]}`; }
-          return `${g.L.code} est libre : amène ton train avec un ${TOOL_NAMES[need]} (Comptoir du Moyeu)`;
+          if (w && ctx.train().head.distanceTo(g.robot.position) < 45) { if (pressE) { setSt(i, 'carried'); say(i, 'carried'); ctx.audio.clunk?.(); } return t('oct.load', { code: g.L.code, wagon: TOOL_NAMES[need] }); }
+          return t('oct.free', { code: g.L.code, wagon: TOOL_NAMES[need] });
         }
-        if (g.req.needsAll && homeCount() < 7) return `${g.L.code} refuse de sortir du poêle. « Pas avant que les sept autres soient rentrés… »`;
+        if (g.req.needsAll && homeCount() < 7) return t('oct.refuse', { code: g.L.code });
         const missing = g.req.tools.filter(t => !S.owned[t]);
-        if (missing.length) { if (pressE) say(i, 'found'); return `[E] Parler à ${g.L.code} · il te faut : ${missing.map(t => TOOL_NAMES[t]).join(' + ')} (Comptoir du Moyeu)`; }
+        if (missing.length) { if (pressE) say(i, 'found'); return t('oct.need', { code: g.L.code, tools: missing.map(k => TOOL_NAMES[k]).join(' + ') }); }
         if (holdF) { g.prog = Math.min(1, g.prog + dt / 4); ctx.ui.progress(g.prog, g.req.verb + '…');
           if (Math.random() < 0.7) ctx.sparks.emit(g.robot.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2)), new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 4, (Math.random() - 0.5) * 4), { life: 0.5, size: 0.4, color: '#ffd27a' });
           if (g.prog >= 1) { ctx.ui.progress(null); setSt(i, 'free'); say(i, 'found'); for (let q = 0; q < 40; q++) ctx.steam.emit(g.robot.position.clone().add(new THREE.Vector3(0, 1, 0)), new THREE.Vector3((Math.random() - 0.5) * 5, Math.random() * 5, (Math.random() - 0.5) * 5), { life: 1.6, size: 2, color: '#ffffff', alpha: 0.5 }); }
         } else if (g.prog > 0) { g.prog = Math.max(0, g.prog - dt * 0.3); ctx.ui.progress(null); }
         if (pressE) say(i, 'found');
-        return `[F] maintenir : ${g.req.verb} · [E] parler`;
+        return t('oct.hold', { verb: g.req.verb });
       }
       return null;
     },
@@ -126,7 +127,7 @@ export function createOctuor(ctx) {
       say(i, 'home'); ctx.audio.fanfare?.();
       for (let q = 0; q < 80; q++) ctx.sparks.emit(g.pedPos.clone().add(new THREE.Vector3(0, 2, 0)), new THREE.Vector3((Math.random() - 0.5) * 10, 4 + Math.random() * 10, (Math.random() - 0.5) * 10), { life: 1.2, size: 0.5, color: q % 2 ? '#ffe08a' : '#9fe8ff' });
       const n = homeCount(), codex = HUB_LORE.codex[Math.min(HUB_LORE.codex.length - 1, n)];
-      setTimeout(() => ctx.ui.say([{ who: 'OCTAVE (radio)', icon: '◈', color: '#ffb347', beep: 900, text: `Rayon ${n}/8 rallumé au Moyeu. +150 crédits.` }, ...(codex ? [{ who: 'Fragment de mémoire', icon: '✦', color: '#e9c46a', text: codex }] : [])]), 2500);
+      setTimeout(() => ctx.ui.say([{ who: t('oct.radio'), icon: '◈', color: '#ffb347', beep: 900, text: t('oct.ray', { n }) }, ...(codex ? [{ who: t('oct.memory'), icon: '✦', color: '#e9c46a', text: codex }] : [])]), 2500);
     },
     finale() { ctx.ui.say(HUB_LORE.finale.map(t => ({ who: 'OCTAVE', icon: '◈', color: '#ffb347', beep: 900, text: t }))); for (const r of rays) r.m.scale.x = r.m.scale.z = 1.6; },
     status() { return Object.fromEntries(Object.keys(G).map(i => [G[i].L.code, st(+i)])); },

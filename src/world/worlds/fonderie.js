@@ -7,6 +7,7 @@ import { Kit, G, mat, glow } from '../kit.js';
 import { mulberry } from '../../util/noise.js';
 import { COLLIDERS } from '../colliders.js';
 import { WORLD_LORE as LORE } from '../../data/lore.js';
+import { t } from '../../i18n.js';
 
 const PI = Math.PI, H = PI / 2;
 const CYCLE = 160; // s : un « jour » de fonte + une « nuit » de reprise
@@ -329,8 +330,8 @@ export function buildWorld(scene, terrain, net, ctx) {
       const ph = (typeof window !== "undefined" && window.__fonderiePh != null) ? window.__fonderiePh : (time % CYCLE) / CYCLE, melt = sstep(0.0, 0.18, ph) * (1 - sstep(0.5, 0.68, ph)); // 1 = jour (tout fond), 0 = nuit (tout se refige)
       const isNight = melt < 0.05 ? 1 : 0;
       if (isNight !== night) { if (isNight && night === 0) { regen();
-          try { if (camPos && inSector(camPos.x, camPos.z, -40)) ctx.ui.toast('🌙 Fonderie-Rêve se refige… <b>autrement</b>.'); } catch (e) { /* ui absente */ } }
-        else if (!isNight && night === 1) { try { if (camPos && inSector(camPos.x, camPos.z, -40)) ctx.ui.toast('☀️ Le jour se lève : tout recommence à fondre.'); } catch (e) { /* */ } }
+          try { if (camPos && inSector(camPos.x, camPos.z, -40)) ctx.ui.toast(t('ev.fonderieNight')); } catch (e) { /* ui absente */ } }
+        else if (!isNight && night === 1) { try { if (camPos && inSector(camPos.x, camPos.z, -40)) ctx.ui.toast(t('ev.fonderieDay')); } catch (e) { /* */ } }
         night = isNight; }
       if (!camPos) return;
       // ne rien faire si la caméra est loin du secteur

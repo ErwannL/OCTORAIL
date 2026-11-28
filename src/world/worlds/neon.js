@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Kit, G, mat, glow } from '../kit.js';
 import { mulberry } from '../../util/noise.js';
 import { WORLD_LORE } from '../../data/lore.js';
+import { t } from '../../i18n.js';
 
 const PI = Math.PI, AX = PI / 4;
 const LORE = WORLD_LORE.find(w => w.id === 'neon');
@@ -151,7 +152,7 @@ export function buildWorld(scene, terrain, net, ctx) {
   dB.frustumCulled = dL.frustumCulled = false;
 
   // 3b. Pubs errantes : hologrammes qui flottent au-dessus d'un projecteur et suivent le passant
-  const ADS = [['ACHETEZ !', 'quoi ? on ne sait plus'], ['BONJOUR GÉRARD', '… non ? quand même'], ['RIEN', 'à moitié prix'], ['PÉAGE', '12 crédits Octave']];
+  const ADS = [1, 2, 3, 4].map(i => [t('ad.' + i + 'a'), t('ad.' + i + 'b')]);
   const pubs = [];
   spots(6, 170, 1100, 12, 3, (x, z, i) => {
     const g = new THREE.Group(), y = groundMin(x, z, 1); g.position.set(x, y - 0.1, z); root.add(g);
@@ -255,7 +256,7 @@ export function buildWorld(scene, terrain, net, ctx) {
         headCol.forEach((_, i) => { headCol[i] = Math.floor(r() * NEON.length); heads.setColorAt(i, _c.set(NEON[headCol[i]])); }); heads.instanceColor.needsUpdate = true;
         ghostSegs.forEach(s => { s.on = r() < 0.45; s.col = NEON[Math.floor(r() * 2)]; });
         beamM.color.set(NEON[Math.floor(r() * 3)]); heads.material.color.set(NEON[Math.floor(r() * NEON.length)]);
-        if (camD < 700 && ctx.ui && midnight > 0 && ph < 0.02 && Math.hypot(camPos.x - T.x, camPos.z - T.z) < 300) ctx.ui.toast?.('🕛 <b>Minuit à Néon-Bas</b> : l’Aiguillage-Monde réécrit les voies…');
+        if (camD < 700 && ctx.ui && midnight > 0 && ph < 0.02 && Math.hypot(camPos.x - T.x, camPos.z - T.z) < 300) ctx.ui.toast?.(t('ev.neonMidnight'));
       }
       // voies fantômes : balayage lumineux pendant les 8 s qui suivent minuit puis lueur qui respire
       const sweep = ph * 60;

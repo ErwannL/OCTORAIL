@@ -45,6 +45,8 @@ import { VOX } from './world/voxcol.js';
 import { TSUNAMI_ZONE } from './world/tsunami.js';
 import { zoneRules } from './game/zones.js';
 import { WorldCuller } from './world/cull.js';
+import { t, applyI18n } from './i18n.js';
+applyI18n(document);
 
 const DEBUG = new URLSearchParams(location.search).has('debug');
 const COLORS = ['#e0703a', '#3aa0e0', '#7ad05a', '#e05ab0', '#e0c03a', '#9a6ae0', '#3ad0c0', '#f0f0f0'];
@@ -311,11 +313,11 @@ function renderHints() {
   let h = '';
   if (player.mode === 'cab') {
     const steam = train.kind === 'vapeur';
-    h += row(K('forward') + K('back'), 'Régulateur / marche arrière') + row(K('jump'), 'Frein') + row(K('action'), steam ? 'Pelleter du charbon' : 'Pomper (spam)') + row(K('left') + K('right'), 'Aiguillage') + row(K('turn'), 'Demi-tour (à l\'arrêt)') + row(K('whistle'), 'Sifflet') + row(K('interact'), 'Descendre');
+    h += row(K('forward') + K('back'), t('hint.reg')) + row(K('jump'), t('hint.brake')) + row(K('action'), steam ? t('hint.shovel') : t('hint.pump')) + row(K('left') + K('right'), t('hint.switch')) + row(K('turn'), t('hint.turn')) + row(K('whistle'), t('hint.whistle')) + row(K('interact'), t('hint.getOff'));
   } else {
-    h += row(K('forward') + K('left') + K('back') + K('right'), 'Se déplacer') + row(K('run'), player.sprinting ? 'Sprint ⚡' : 'Sprint (élixir ou clé à molette)', R.sprint) + row(K('jump'), 'Sauter') + row('maintenir ' + K('jump'), 'Jambes-ressorts : saut chargé', R.spring || R.jump) + row(K('interact'), 'Interagir') + row(K('action'), 'Action (miner, fondre…)');
+    h += row(K('forward') + K('left') + K('back') + K('right'), t('hint.move')) + row(K('run'), player.sprinting ? t('hint.sprintOn') : t('hint.sprint'), R.sprint) + row(K('jump'), t('hint.jump')) + row(t('hint.hold') + K('jump'), t('hint.spring'), R.spring || R.jump) + row(K('interact'), t('hint.interact')) + row(K('action'), t('hint.action'));
   }
-  h += row(K('view') + ' / molette', SET.fp ? '3e personne' : '1re personne / zoom') + row(K('map'), 'Carte') + row(K('hints'), 'Masquer ce panneau');
+  h += row(K('view') + t('hint.wheel'), SET.fp ? t('hint.tp') : t('hint.fp')) + row(K('map'), t('hint.map')) + row(K('hints'), t('hint.hide'));
   if (R.label) h = `<div class="kh-zone">${R.label}</div>` + h;
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
 }
@@ -325,7 +327,7 @@ let meltProgress = 0, coldFaint = false, questGuard = false, phenoK = 0, lastFog
 const BUILD = 'v40';
 (function titleScreen() {
   { const v = document.createElement('div'); v.textContent = 'OCTORAIL ' + BUILD; v.style.cssText = 'position:fixed;right:10px;bottom:8px;font:12px Chakra Petch,sans-serif;color:#c8a25a;opacity:.75;z-index:99;pointer-events:none'; document.body.appendChild(v); }
-  { const cr = document.querySelector('#title .credits'); let i = Math.floor(Math.random() * LOADING_TIPS.length); const tick = () => { if (cr && !started) { cr.textContent = '« ' + LOADING_TIPS[i++ % LOADING_TIPS.length] + ' »'; setTimeout(tick, 6000); } }; tick(); }
+  { const cr = document.querySelector('#title .credits'); let i = Math.floor(Math.random() * LOADING_TIPS.length); const tick = () => { if (cr && !started) { cr.textContent = t('quote', { q: LOADING_TIPS[i++ % LOADING_TIPS.length] }); setTimeout(tick, 6000); } }; tick(); }
   const cbox = document.getElementById('colors');
   COLORS.forEach((c, i) => { const el = document.createElement('i'); el.style.background = c; if (i === 0) el.classList.add('on');
     el.onclick = () => { me.color = c; cbox.querySelectorAll('i').forEach(x => x.classList.remove('on')); el.classList.add('on'); audio.init(); audio.ui(); }; cbox.appendChild(el); });
@@ -335,16 +337,16 @@ const BUILD = 'v40';
     if (going || started) return; going = true; // un seul départ, même si on spamme les boutons
     for (const id of ['play-solo', 'play-mp', 'play-join']) { const b = document.getElementById(id); if (b) { b.disabled = true; b.style.opacity = 0.55; } }
     audio.init(); audio.ui();
-    me.name = (document.getElementById('name').value.trim() || 'Passager').slice(0, 14);
+    me.name = (document.getElementById('name').value.trim() || t('title.namePh')).slice(0, 14);
     try { localStorage.setItem('octorail-name', me.name); } catch {}
     if (room) {
-      ui.toast('Connexion au salon ' + room.toUpperCase() + '…');
+      ui.toast(t('mp.connecting', { room: room.toUpperCase() }));
       const w = await netc.connect(room, { name: me.name, color: me.color }, host);
       if (w) {
         me.slot = w.slot; if (w.shared) S = { ...S, ...w.shared };
         for (const o of w.others) addRemote(o.id, o);
-        ui.toast(`Salon <b>${w.room}</b> · ${w.others.length + 1} joueur(s)`);
-      } else ui.toast(host ? `Impossible de joindre ${host} — vérifie l'adresse, Hamachi et que l'hôte a bien lancé son salon. Partie solo.` : 'Serveur multijoueur introuvable (lance OCTORAIL.exe pour héberger) — partie solo.');
+        ui.toast(t('mp.room', { room: w.room, n: w.others.length + 1 }));
+      } else ui.toast(host ? t('mp.noHost', { host }) : t('mp.noServer'));
     }
     start();
   };
@@ -352,28 +354,28 @@ const BUILD = 'v40';
   document.getElementById('play-mp').onclick = () => go(document.getElementById('room').value.trim() || 'OCTAVE');
   // rejoindre un ami par son adresse (Hamachi, réseau local…)
   { const hip = document.getElementById('host-ip'); try { hip.value = localStorage.getItem('octorail-host') || ''; } catch {}
-    document.getElementById('play-join').onclick = async () => { let h = hip.value.trim().split(/[\s·,;]+/)[0]; if (!h) { hip.focus(); ui.toast('Entre l\'adresse de l\'hôte (ex : 25.12.34.56)'); return; }
+    document.getElementById('play-join').onclick = async () => { let h = hip.value.trim().split(/[\s·,;]+/)[0]; if (!h) { hip.focus(); ui.toast(t('mp.enterHost')); return; }
       try { localStorage.setItem('octorail-host', h); } catch {}
       // test de joignabilité avant de lancer : message clair si bloqué
-      document.getElementById('join-msg').textContent = 'Recherche de l\'hôte…';
+      document.getElementById('join-msg').textContent = t('mp.searching');
       const base = 'http://' + (h.includes(':') ? h : h + ':8787'); const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 5000);
       const ok = await fetch(base + '/ping', { signal: ctl.signal, mode: 'no-cors' }).then(() => true).catch(() => false); // réponse quelconque = joignable clearTimeout(tm);
       const jm = document.getElementById('join-msg');
-      if (!ok) { jm.innerHTML = (`❌ ${h} ne répond pas. Vérifie : 1) l'hôte a OCTORAIL ouvert, 2) vous êtes sur le même réseau Hamachi (ping ${h.split(':')[0]}), 3) l'hôte a cliqué « Autoriser mes amis (pare-feu) ».`).replace(/, (\d\))/g, '<br>$1'); audio.deny?.(); return; }
-      jm.textContent = '✔ Hôte trouvé, connexion…';
+      if (!ok) { jm.innerHTML = t('mp.noAnswer', { h, ip: h.split(':')[0] }).replace(/, (\d\))/g, '<br>$1'); audio.deny?.(); return; }
+      jm.textContent = t('mp.found');
       go(document.getElementById('room-join').value.trim() || 'OCTAVE', h); };
     const tabs = [['mp-tab-host', 'mp-host'], ['mp-tab-join', 'mp-join']];
     for (const [t, pnl] of tabs) document.getElementById(t).onclick = () => { for (const [t2, p2] of tabs) { document.getElementById(t2).classList.toggle('on', t2 === t); document.getElementById(p2).classList.toggle('hidden', p2 !== pnl); } audio.init(); audio.ui(); };
     // adresses de ce PC (servies par OCTORAIL.exe) : Hamachi (25.x) en premier
     fetch('/info').then(r => r.json()).then(i => { const ips = i.ips || [], ham = ips.find(a => a.startsWith('25.'));
-        document.getElementById('my-ips').textContent = ham || (ips.find(a => a.startsWith('192.168.')) || ips[0] || 'aucune (pas de réseau ?)');
-        document.getElementById('my-ips').title = 'Autres adresses de ce PC : ' + ips.join(', ');
-        if (!ham) document.getElementById('my-ips').insertAdjacentHTML('afterend', '<small style="display:block;opacity:.7">(Hamachi non détecté : adresse du réseau local)</small>');
-        if (i.desktop) { const fw = document.createElement('button'); fw.className = 'small'; fw.textContent = '🛡️ Autoriser mes amis (pare-feu Windows)'; fw.onclick = () => { fw.textContent = 'Confirme la demande de Windows…'; fetch('/firewall').then(r => r.json()).then(o => { fw.textContent = o.ok ? '✔ Pare-feu ouvert pour OCTORAIL' : '✖ Refusé — relance et accepte la demande'; }); }; document.getElementById('play-mp').before(fw); } })
-      .catch(() => { document.getElementById('my-ips').textContent = 'lance OCTORAIL.exe pour héberger'; document.getElementById('play-mp').disabled = true; }); }
+        document.getElementById('my-ips').textContent = ham || (ips.find(a => a.startsWith('192.168.')) || ips[0] || t('mp.noIp'));
+        document.getElementById('my-ips').title = t('mp.otherIps') + ips.join(', ');
+        if (!ham) document.getElementById('my-ips').insertAdjacentHTML('afterend', '<small style="display:block;opacity:.7">' + t('mp.noHamachi') + '</small>');
+        if (i.desktop) { const fw = document.createElement('button'); fw.className = 'small'; fw.textContent = t('mp.fw'); fw.onclick = () => { fw.textContent = t('mp.fwConfirm'); fetch('/firewall').then(r => r.json()).then(o => { fw.textContent = o.ok ? t('mp.fwOk') : t('mp.fwNo'); }); }; document.getElementById('play-mp').before(fw); } })
+      .catch(() => { document.getElementById('my-ips').textContent = t('mp.launchExe'); document.getElementById('play-mp').disabled = true; }); }
   const qs = document.getElementById('quality'); qs.value = qName;
   qs.onchange = () => { SET.quality = qs.value; saveSettings(SET); location.reload(); };
-  document.getElementById('reset').onclick = () => { clearState(); S = loadState(); ui.toast('Sauvegarde effacée'); };
+  document.getElementById('reset').onclick = () => { clearState(); S = loadState(); ui.toast(t('save.cleared')); };
   document.getElementById('end-continue').onclick = () => { ui.show('endcard', false); input.wantLock = true; };
 })();
 
@@ -392,7 +394,7 @@ function start() {
   const pa = (me.slot % 8) * Math.PI / 4 + Math.PI / 8; player.pos.set(Math.cos(pa) * 6.6, 0.85, -Math.sin(pa) * 6.6); camInit = false;
   player.eject = { t: 0, a: pa }; setTimeout(() => { for (const m of [train.loco, ...train.wagons.map(w => w.mesh)]) vehicleTop(m, m.position.x, m.position.z); }, 300); player.yaw = Math.atan2(-Math.cos(pa), Math.sin(pa)) + Math.PI; // dos à la capsule
   player.yaw = Math.PI / 2; // regarde vers l'Ouest (quai de la draisine)
-  if (!S.introDone) intro(); else { ui.toast('Bon retour sur Halcyre.', true); ui.objective(STAGES[S.stage].text); }
+  if (!S.introDone) intro(); else { ui.toast(t('welcomeBack'), true); ui.objective(STAGES[S.stage].text); }
   refreshFinds(); refreshResources(); placeSheriff();
   input.wantLock = true;
   const lastMsg = {};
@@ -447,7 +449,7 @@ function addRemote(id, o) {
   const ps = o.slot ?? slot; const tr = new Train(net, scene, { remote: true, tint: TRAIN_TINTS[ps % 8], startNode: 'H' + STATIONS[ps % 8] });
   const tag = makeNameTag(o.name, o.color); avatar.add(tag);
   remotes.set(id, { avatar, train: tr, name: o.name, color: o.color, state: o.state, slot: ps, fresh: !o.state });
-  ui.toast(`<b style="color:${o.color}">${o.name}</b> a rejoint Halcyre`);
+  ui.toast(t('mp.joined', { color: o.color, name: o.name }));
   updatePlayersList();
 }
 function makeNameTag(name, color) {
@@ -457,17 +459,17 @@ function makeNameTag(name, color) {
 }
 function updatePlayersList() { ui.players([{ name: me.name, color: me.color }, ...[...remotes.values()].map(r => ({ name: r.name, color: r.color }))]); }
 netc.on('join', m => addRemote(m.id, m));
-netc.on('close', () => { if (started && netc.id) ui.toast('⚠️ Connexion au salon perdue : tu continues en solo.'); });
+netc.on('close', () => { if (started && netc.id) ui.toast(t('mp.lost')); });
 // TAB : tableau des passagers (stats en direct)
 const tabEl = document.createElement('div'); tabEl.id = 'tabboard'; tabEl.className = 'panel hidden'; document.getElementById('hud').appendChild(tabEl);
 function renderTab() {
-  const modeTxt = m => m === 'cab' ? '🚂 conduit' : m === 'ride' ? '🪑 passager' : '🚶 à pied';
-  const row = (name, color, slot, st, m, ping) => `<tr><td><i style="background:${color}"></i>${name}</td><td>${(slot ?? 0) + 1}</td><td>${st?.h ? 'Le Moyeu' : (st?.w || '—')}</td><td>${modeTxt(m)}</td><td>${st?.o2 ?? '—'}%</td><td>${st?.tp ?? '—'}%</td><td>${((st?.d || 0) / 1000).toFixed(2)} km</td><td>${st?.b ?? 0}</td><td>${ping}</td></tr>`;
+  const modeTxt = m => m === 'cab' ? t('tab.drive') : m === 'ride' ? t('tab.ride') : t('tab.foot');
+  const row = (name, color, slot, st, m, ping) => `<tr><td><i style="background:${color}"></i>${name}</td><td>${(slot ?? 0) + 1}</td><td>${st?.h ? t('tab.hub') : (st?.w || '—')}</td><td>${modeTxt(m)}</td><td>${st?.o2 ?? '—'}%</td><td>${st?.tp ?? '—'}%</td><td>${((st?.d || 0) / 1000).toFixed(2)} km</td><td>${st?.b ?? 0}</td><td>${ping}</td></tr>`;
   const mine = { o2: Math.round(player.oxy ?? 100), tp: Math.round(player.temp), d: stats.dist, b: stats.bumps, w: BIOMES[sectorIndex(player.pos.x, player.pos.z)]?.name, h: Math.hypot(player.pos.x, player.pos.z) < 95 };
   const mins = Math.floor((performance.now() - stats.t0) / 60000);
-  tabEl.innerHTML = `<h3>PASSAGERS DE L'OCTAVE <small>${1 + remotes.size}/8 · session ${mins} min · ${S.credits | 0} crédits</small></h3><table><tr><th>Nom</th><th>Gare</th><th>Monde</th><th>État</th><th>O₂</th><th>Chaleur</th><th>Distance</th><th>Tampons</th><th></th></tr>`
-    + row(me.name + ' (toi)', me.color, me.slot, mine, player.mode, '')
-    + [...remotes.values()].map(r => row(r.name, r.color, r.slot, r.state?.st, r.state?.m, r.state ? '' : '⏳')).join('') + '</table><button class="close">Fermer [Tab / Échap]</button>';
+  tabEl.innerHTML = `<h3>${t('tab.title')} <small>${t('tab.sub', { n: 1 + remotes.size, m: mins, c: S.credits | 0 })}</small></h3><table><tr>${t('tab.cols')}<th></th></tr>`
+    + row(me.name + t('tab.you'), me.color, me.slot, mine, player.mode, '')
+    + [...remotes.values()].map(r => row(r.name, r.color, r.slot, r.state?.st, r.state?.m, r.state ? '' : '⏳')).join('') + '</table><button class="close">' + t('tab.close') + '</button>';
 }
 // TAB ouvre/ferme une vraie fenêtre (comme le menu Échap) ; Échap ou TAB la referme
 function tabOpen(on) {
@@ -482,7 +484,7 @@ addEventListener('keydown', e => {
 tabEl.addEventListener('click', e => { if (e.target.classList.contains('close')) tabOpen(false); });
 netc.on('leave', m => { const r = remotes.get(m.id); if (!r) return; remotes.delete(m.id);
   beamFx(r.avatar.position.clone().setY(r.avatar.position.y - 0.2), r.color, 1); departures.push({ avatar: r.avatar, train: r.train, t: 0, y0: r.avatar.position.y });
-  ui.toast(`<b style="color:${r.color}">${r.name}</b> retourne en sommeil cryogénique`); updatePlayersList(); });
+  ui.toast(t('mp.left', { color: r.color, name: r.name })); updatePlayersList(); });
 netc.on('state', m => { const r = remotes.get(m.id); if (!r) return; if (!r.state && r.fresh) { r.fresh = false; beamFx(podPos(r.slot), r.color, -1, 1.4); } r.state = m.s; r.newState = true; });
 netc.on('shared', m => {
   const prevStage = S.stage; const prevSheriff = S.sheriff;
@@ -507,9 +509,9 @@ function setStage(id) {
 // les gisements se reconstituent : toutes les 90 s, un tiers des pépites et cristaux ramassés réapparaît
 setInterval(() => { if (!started) return; let n = 0;
   for (const [arr, list] of [[S.nuggets, nuggets.list], [S.crystals, crystals.list]]) { const k = Math.ceil(arr.length / 3); for (const i of arr.splice(0, k)) { const o = list[i]; if (!o) continue; o.alive = true; o.m.visible = true; if (o.hp !== undefined) { o.hp = 1; o.m.scale.set(0.8, 1.8, 0.8); } n++; } }
-  if (n) { pushShared(); if (Math.random() < 0.5) ui.toast('✨ De l\'Or-moteur et de la glace-mémoire ont réapparu dans les mondes.'); } }, 90000);
+  if (n) { pushShared(); if (Math.random() < 0.5) ui.toast(t('respawn')); } }, 90000);
 // fragments de lore lus dans les mondes : +20 crédits chacun (une fois)
-setInterval(() => { if (!started || !S.fragments) return; const paid = S.fragPaid | 0; if (S.fragments.length > paid) { const d = S.fragments.length - paid; S.fragPaid = S.fragments.length; addCredits(20 * d, `fragment${d > 1 ? 's' : ''} de lore archivé${d > 1 ? 's' : ''} par OCTAVE`); } }, 2000);
+setInterval(() => { if (!started || !S.fragments) return; const paid = S.fragPaid | 0; if (S.fragments.length > paid) { const d = S.fragments.length - paid; S.fragPaid = S.fragments.length; addCredits(20 * d, t(d > 1 ? 'cr.frags' : 'cr.frag')); } }, 2000);
 function addCredits(n, why) { S.credits += n; ui.credits(S.credits, true); audio.coin(); if (why) ui.toast(`+${n} ◈ ${why}`); pushShared(); checkGold(); }
 function checkGold() { if (S.stage === 1 && S.credits >= 120) setStage('buy'); }
 function syncWagons() {
@@ -554,13 +556,13 @@ function intro() {
   cinematic = { kind: 'intro', t: 0 };
   ui.letterbox(true); ui.fade(true, true);
   setTimeout(() => ui.fade(false, true), 600);
-  const OCT = { who: 'OCTAVE — IA du Moyeu', icon: '◈', color: '#ffb347', beep: 900 };
+  const OCT = { who: t('intro.who'), icon: '◈', color: '#ffb347', beep: 900 };
   setTimeout(() => ui.say([
-    { ...OCT, text: 'Capsule 3… ouverture. Bonjour, passager. Température corporelle : acceptable. Mémoire : effacée. C\'est normal. Probablement.' },
-    { ...OCT, text: 'Tu es sur HALCYRE. Ici, huit voies partent du Moyeu vers huit mondes. Le réseau s\'appelle L\'Octave.' },
-    { ...OCT, text: 'Il y a eu… un Déraillement. Les huit robots-gardiens ont été projetés dans les mauvais mondes. Sans eux, tout s\'éteint.' },
-    { ...OCT, text: 'Seules deux voies répondent encore : l\'OUEST — Poussière-sur-Rail — et le SUD-OUEST — Gelure.' },
-    { ...OCT, text: 'Une draisine t\'attend au quai Ouest. Elle n\'a pas de moteur. Toi, si. Bonne chance, passager.' },
+    { ...OCT, text: t('intro.1') },
+    { ...OCT, text: t('intro.2') },
+    { ...OCT, text: t('intro.3') },
+    { ...OCT, text: t('intro.4') },
+    { ...OCT, text: t('intro.5') },
   ], () => {
     cinematic = null; ui.letterbox(false); S.introDone = true; S.stage = Math.max(S.stage, 1); ui.objective(missionText() || STAGES[S.stage].text); pushShared(); input.wantLock = true;
     
@@ -577,14 +579,14 @@ function deliveryCinematic() {
   setTimeout(() => {
     const SH = { who: 'SHÉRIF-7', icon: '🤠', color: '#ffcc33', beep: 500 };
     ui.say([
-      { ...SH, text: 'Bzzt… POUSSIÈRE-SUR-RAIL. Mon piédestal. Mon chapeau. Mes cactus. Je suis… chez moi.' },
-      { ...SH, text: 'Merci, passager. Les automates vont pouvoir rejouer du piano. À midi pile, comme avant.' },
-      { ...SH, text: 'En revenant, un fragment de ma mémoire s\'est recollé. Écoute bien…' },
-      { who: 'FRAGMENT DE MÉMOIRE 1/8', icon: '◇', color: '#8fe0ff', beep: 1400, text: '« Le Déraillement n\'était pas un accident. Quelqu\'un a tiré sur le levier central du Moyeu. Signé : C. »' },
-      { ...SH, text: 'C… ? Il y avait huit gardiens. Je n\'en ai compté que sept dans mes souvenirs. Retrouve les autres, passager.' },
+      { ...SH, text: t('sh.home1') },
+      { ...SH, text: t('sh.home2') },
+      { ...SH, text: t('sh.home3') },
+      { who: t('mem1.who'), icon: '◇', color: '#8fe0ff', beep: 1400, text: t('mem1.text') },
+      { ...SH, text: t('sh.home4') },
     ], () => {
       cinematic = null; ui.letterbox(false);
-      document.getElementById('end-text').innerHTML = 'SHÉRIF-7 est rentré à Poussière-sur-Rail.<br>Il reste <b>7 gardiens</b> perdus dans les mauvais mondes : un robot volant pris dans le pelage du Colosse, un petit compacteur à moitié cassé sous les néons, un horloger coincé à l\'envers sous une île flottante…<br><br>Et un huitième gardien dont personne ne se souvient. Pour l\'instant.';
+      document.getElementById('end-text').innerHTML = t('end.text');
       ui.show('endcard', true);
     });
   }, 3800);
@@ -601,12 +603,12 @@ function openShop() {
     const n = toSell.length; player.bag = player.bag.filter(b => b.fuel); ui.bag(player.bag, player.bagMax);
     addCredits(total, `${n} objet(s) vendu(s)`);
   }
-  if (train.storage?.length) { const t = train.storage.reduce((a, b) => a + b.value, 0); train.storage = []; addCredits(t, 'wagon-stockage vidé'); }
+  if (train.storage?.length) { const sum = train.storage.reduce((a, b) => a + b.value, 0); train.storage = []; addCredits(sum, t('cr.storage')); }
   { const how = document.createElement('div'); how.className = 'shop-how';
-    how.innerHTML = '<b>Gagner des crédits :</b> 🪙 pépites d\'<b>Or-moteur</b> (elles fuient, attrape-les avec E) · 💠 <b>glace-mémoire</b> en Gelure ([F] maintenu) · ✦ <b>trouvailles</b> (+50) · 📜 <b>fragments</b> de lore dans chaque monde (E, +20) · 🤖 <b>gardiens</b> ramenés chez eux (+150). Le sac se revend tout seul en ouvrant le Comptoir. Pépites et glace repoussent toutes les 90 s.';
+    how.innerHTML = ui.kt(t('shop.how'));
     list.appendChild(how); }
   // onglets (sous-menus) : jamais de longue liste à faire défiler
-  const CATS = [['trains', '🚂 Trains', it => it.id === 'vapeur' || it.id === 'convoyeur'], ['wagons', '🚃 Wagons', it => it.wagon], ['outils', '🛠️ Outils', it => !it.wagon && !['vapeur', 'convoyeur', 'doublure', 'sac'].includes(it.id)], ['tenue', '🎒 Tenue', it => ['doublure', 'sac'].includes(it.id)]];
+  const CATS = [['trains', t('shop.cat.trains'), it => it.id === 'vapeur' || it.id === 'convoyeur'], ['wagons', t('shop.cat.wagons'), it => it.wagon], ['outils', t('shop.cat.outils'), it => !it.wagon && !['vapeur', 'convoyeur', 'doublure', 'sac'].includes(it.id)], ['tenue', t('shop.cat.tenue'), it => ['doublure', 'sac'].includes(it.id)]];
   openShop.tab ??= 'trains';
   const tabs = document.createElement('nav'); tabs.className = 'tabs shop-tabs';
   for (const [id, label, f] of CATS) { const n = SHOP.filter(f).filter(it => !S.owned[it.id]).length; const b = document.createElement('button'); b.innerHTML = label + (n ? ` <small>${n}</small>` : ''); if (id === openShop.tab) b.className = 'on'; b.onclick = () => { openShop.tab = id; openShop.page = 0; audio.ui?.(); openShop(); }; tabs.appendChild(b); }
@@ -615,19 +617,19 @@ function openShop() {
   openShop.page = Math.min(openShop.page || 0, pages - 1);
   if (pages > 1) { const pg = document.createElement('div'); pg.className = 'shop-pages';
     const mk = (t, d) => { const b = document.createElement('button'); b.textContent = t; b.disabled = (openShop.page + d < 0 || openShop.page + d >= pages); b.onclick = () => { openShop.page += d; audio.ui?.(); openShop(); }; return b; };
-    pg.append(mk('◀', -1), Object.assign(document.createElement('span'), { textContent: `Page ${openShop.page + 1} / ${pages}` }), mk('▶', 1)); list.appendChild(pg); }
+    pg.append(mk('◀', -1), Object.assign(document.createElement('span'), { textContent: t('shop.page', { a: openShop.page + 1, b: pages }) }), mk('▶', 1)); list.appendChild(pg); }
   const KNOWN_DEMO = ['vapeur', 'chalumeau', 'vitrine', 'stockage', 'doublure', 'sac', 'convoyeur', 'dortoir'];
   for (const it of items.slice(openShop.page * PER, openShop.page * PER + PER)) {
     const owned = !!S.owned[it.id], locked = it.needs && !S.owned[it.needs];
     const row = document.createElement('div'); row.className = 'item' + (owned ? ' owned' : '');
     row.innerHTML = (KNOWN_DEMO.includes(it.id) ? `<div class="demo" data-demo="${it.id}"><small class="demo-cap"></small></div>` : `<div class="demo icon-demo"><span>${it.icon}</span></div>`) + `<div><b>${it.icon} ${it.name}</b><small>${it.desc}</small></div>`;
     const b = document.createElement('button');
-    b.textContent = owned ? 'Acquis' : locked ? 'Verrouillé' : `${it.price} ◈`;
+    b.textContent = owned ? t('shop.owned') : locked ? t('shop.locked') : `${it.price} ◈`;
     b.disabled = owned || locked;
     b.onclick = () => {
-      if (S.credits < it.price) { audio.deny(); ui.toast('Pas assez de crédits'); return; }
+      if (S.credits < it.price) { audio.deny(); ui.toast(t('shop.poor')); return; }
       S.credits -= it.price; S.owned[it.id] = true; ui.credits(S.credits, true); audio.fanfare();
-      ui.toast(`${it.icon} ${it.name} acquis !`, true);
+      ui.toast(t('shop.bought', { icon: it.icon, name: it.name }), true);
       if (it.id === 'vapeur') { train.setLoco('vapeur'); train.coal = 8; train.water = 30; setStage('fuel'); }
       syncWagons();
       if (S.stage === STAGES.findIndex(s => s.id === 'gear') && S.owned.chalumeau && S.owned.vitrine) setStage('melt');
@@ -677,7 +679,7 @@ function drawMap() {
     for (let i = 0; i < 260; i++) { fg.fillStyle = `rgba(${40 + (i * 37) % 30},${30 + (i * 13) % 20},20,0.08)`; const x = (i * 9301 + 49297) % W, y = (i * 49297 + 9301) % W; fg.beginPath(); fg.arc(x, y, 30 + (i * 7) % 50, 0, 7); fg.fill(); }
     fg.globalCompositeOperation = 'destination-out'; const rr = EXPL_C * sc * 0.95;
     for (const k of explored) { const [i, j] = k.split(',').map(Number); const [x, y] = P((i + 0.5) * EXPL_C, (j + 0.5) * EXPL_C); const gr = fg.createRadialGradient(x, y, rr * 0.4, x, y, rr * 1.4); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); fg.fillStyle = gr; fg.fillRect(x - rr * 1.5, y - rr * 1.5, rr * 3, rr * 3); }
-    g.drawImage(f, 0, 0); g.fillStyle = '#c8a25a'; g.font = '13px Chakra Petch'; g.textAlign = 'left'; g.fillText(`Exploré : ${Math.round(explored.size / 4200 * 100)} %`, 12, W - 12); }
+    g.drawImage(f, 0, 0); g.fillStyle = '#c8a25a'; g.font = '13px Chakra Petch'; g.textAlign = 'left'; g.fillText(t('map.explored', { p: Math.round(explored.size / 4200 * 100) }), 12, W - 12); }
   if (train.head) dot(train.head, '#fff', 7);
   dot(player.pos, me.color, 5);
 }
@@ -693,7 +695,7 @@ const FUEL_R = 70; // le quai Ouest est à ~55 m de la Charbonnière : on peut s
 function locoCabWorld(tr) { return tr.loco.localToWorld(tr.loco.userData.cab.clone()); }
 
 const _lw = new THREE.Vector3();
-const FUEL_SACK = { coal: { icon: '⚫', name: 'le sac de charbon', amount: 8 }, water: { icon: '💧', name: 'le seau d\'eau', amount: 25 } };
+const FUEL_SACK = { coal: { icon: '⚫', name: t('fuel.coalSack'), amount: 8 }, water: { icon: '💧', name: t('fuel.waterSack'), amount: 25 } };
 function fuelSackIdx() { return player.bag.findIndex(b => b.fuel); }
 function bagFuelName() { const b = player.bag.find(x => x.fuel); return b ? FUEL_SACK[b.fuel].name : ''; }
 // Verse tous les sacs/seaux du sac dans le wagon à charbon ; renvoie true si quelque chose a été versé
@@ -703,11 +705,11 @@ function pourFuelSacks() {
   for (let i = player.bag.length - 1; i >= 0; i--) {
     const b = player.bag[i]; if (!b.fuel) continue;
     const full = b.fuel === 'coal' ? train.coal >= train.maxCoal : train.water >= train.maxWater;
-    if (full) { ui.toast(b.fuel === 'coal' ? 'Le wagon à charbon est déjà plein.' : 'Le réservoir est déjà plein.'); audio.deny(); continue; }
+    if (full) { ui.toast(b.fuel === 'coal' ? t('fuel.coalFull') : t('fuel.waterFull')); audio.deny(); continue; }
     if (b.fuel === 'coal') train.coal = Math.min(train.maxCoal, train.coal + b.amount); else train.water = Math.min(train.maxWater, train.water + b.amount);
     player.bag.splice(i, 1); did = true;
     if (b.fuel === 'coal') audio.shovel(); else { audio.setMelt(1); setTimeout(() => audio.setMelt(0), 700); }
-    ui.toast(b.fuel === 'coal' ? `+${b.amount} charbon dans le wagon à charbon` : `+${b.amount} eau dans le réservoir`);
+    ui.toast(t(b.fuel === 'coal' ? 'fuel.coalAdded' : 'fuel.waterAdded', { n: b.amount }));
   }
   if (did) { ui.bag(player.bag, player.bagMax); checkFuel(); }
   return did;
@@ -715,23 +717,23 @@ function pourFuelSacks() {
 function interactLabel(it, cur) {
   const far = !trainNear(it.pos, FUEL_R);
   if (it.id === 'coal') {
-    if (!S.owned.vapeur) return 'Charbonnière — pas de loco à vapeur (Comptoir) : [E] pour en savoir plus';
-    return far ? '[E] Prendre un sac de charbon (le train est loin) — à verser dans le wagon à charbon' : '[E] Charger 10 charbon dans le wagon à charbon';
+    if (!S.owned.vapeur) return t('pr.coalNoLoco');
+    return far ? t('pr.coalFar') : t('pr.coalNear');
   }
   if (it.id === 'water') {
-    if (!S.owned.vapeur) return 'Château d\'eau — pas de loco à vapeur (Comptoir) : [E] pour en savoir plus';
-    return far ? '[E] Remplir un seau d\'eau (le train est loin) — à verser dans le réservoir' : '[E] Remplir le réservoir d\'eau';
+    if (!S.owned.vapeur) return t('pr.waterNoLoco');
+    return far ? t('pr.waterFar') : t('pr.waterNear');
   }
-  if (it.id === 'shop') return '[E] Ouvrir le Comptoir (vend ton sac, améliorations)';
-  if (it.id === 'hall') return '[E] Lire : Hall des trouvailles';
+  if (it.id === 'shop') return t('pr.shop');
+  if (it.id === 'hall') return t('pr.hall');
   return cur;
 }
 function takeFuelSack(kind) {
-  if (player.bag.length >= player.bagMax) { ui.toast('Sac plein ! Revends au Comptoir ou verse ton sac dans le wagon à charbon.'); audio.deny(); return; }
+  if (player.bag.length >= player.bagMax) { ui.toast(t('bag.fullCoal')); audio.deny(); return; }
   const f = FUEL_SACK[kind];
   player.bag.push({ icon: f.icon, value: 0, fuel: kind, amount: f.amount }); ui.bag(player.bag, player.bagMax);
   if (kind === 'coal') audio.shovel(); else { audio.setMelt(1); setTimeout(() => audio.setMelt(0), 700); }
-  ui.toast(`${f.icon} Tu prends ${f.name} (${kind === 'coal' ? '+8 charbon' : '+25 eau'}). Approche-toi de ta loco et appuie sur E pour le verser.`);
+  ui.toast(t('fuel.took', { icon: f.icon, name: f.name, amt: t(kind === 'coal' ? 'fuel.amtCoal' : 'fuel.amtWater') }));
 }
 
 function handleFootInteract() {
@@ -741,22 +743,22 @@ function handleFootInteract() {
   // monter dans son train
   const cab = locoCabWorld(train);
   const dCab = cab.distanceTo(player.pos);
-  if (dCab < 5) label = '[E] Monter en cabine';
+  if (dCab < 5) label = t('pr.board');
   // ramasser
   let pick = null;
   for (let i = 0; i < nuggets.list.length; i++) { const n = nuggets.list[i]; if (n.alive && n.m.position.distanceTo(player.pos) < 2.2) { pick = { kind: 'nugget', i }; break; } }
   if (!pick) for (let i = 0; i < finds.length; i++) { const f = finds[i]; if (!f.taken && f.g.position.distanceTo(player.pos) < 3) { pick = { kind: 'find', i }; break; } }
   let crystal = null;
   if (!pick) for (let i = 0; i < crystals.list.length; i++) { const c = crystals.list[i]; if (c.alive && c.m.position.distanceTo(player.pos) < 3.2) { crystal = i; break; } }
-  if (pick?.kind === 'nugget') label = '[E] Attraper la pépite d\'Or-moteur';
+  if (pick?.kind === 'nugget') label = t('pr.nugget');
   if (pick?.kind === 'find') label = `[E] Ramasser : ${finds[pick.i].name}`;
-  if (crystal !== null) label = '[F] Miner la glace-mémoire';
-  if (it?.id === 'iceblock' && S.sheriff === 'ice') label = (S.owned.chalumeau ? '[F] maintenir : faire fondre la glace' : 'Un robot figé… il faut un chalumeau');
+  if (crystal !== null) label = t('pr.mine');
+  if (it?.id === 'iceblock' && S.sheriff === 'ice') label = (S.owned.chalumeau ? t('pr.melt') : t('pr.needTorch'));
   if (it) label = interactLabel(it, label);
   const sackNear = fuelSackIdx() >= 0 && S.owned.vapeur && train.head && train.loco.getWorldPosition(_lw).distanceTo(player.pos) < 9;
-  if (sackNear && dCab >= 5 && (!it || it.id === 'coal' || it.id === 'water')) label = `[E] Verser ${bagFuelName()} ${player.bag.find(x => x.fuel)?.fuel === 'water' ? 'dans le réservoir' : 'dans le wagon à charbon'}`;
-  else if (sackNear && dCab < 5) label = '[E] Monter en cabine (verse le sac dans le wagon à charbon)';
-  for (const r of remotes.values()) if (r.train.head && locoCabWorld(r.train).distanceTo(player.pos) < 5 && dCab >= 5) label = `[E] Monter dans le train de ${r.name}`;
+  if (sackNear && dCab >= 5 && (!it || it.id === 'coal' || it.id === 'water')) label = t(player.bag.find(x => x.fuel)?.fuel === 'water' ? 'pr.pourWater' : 'pr.pourCoal', { name: bagFuelName() });
+  else if (sackNear && dCab < 5) label = t('pr.boardPour');
+  for (const r of remotes.values()) if (r.train.head && locoCabWorld(r.train).distanceTo(player.pos) < 5 && dCab >= 5) label = t('pr.boardOther', { name: r.name });
   ui.prompt(label);
 
   if (input.ah('interact')) {
@@ -773,7 +775,7 @@ function handleFootInteract() {
   if (it?.id === 'iceblock' && S.sheriff === 'ice') {
     if (holdF && S.owned.chalumeau) {
       meltProgress = Math.min(1, meltProgress + fdt / 6);
-      ui.progress(meltProgress, 'Fonte de la glace…'); audio.setMelt(1);
+      ui.progress(meltProgress, t('pg.melt')); audio.setMelt(1);
       const p = gelure.iceBlockPos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, 1 + Math.random() * 4, (Math.random() - 0.5) * 3));
       steam.emit(p, new THREE.Vector3((Math.random() - 0.5), 2 + Math.random() * 2, (Math.random() - 0.5)), { life: 2, size: 2, color: '#ffffff', alpha: 0.5 });
       sparks.emit(player.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), new THREE.Vector3().subVectors(gelure.iceBlockPos, player.pos).setY(1).normalize().multiplyScalar(14).add(new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3)), { life: 0.4, size: 0.5, color: Math.random() < 0.5 ? '#ff8a2a' : '#4ab0ff' });
@@ -786,58 +788,58 @@ function handleFootInteract() {
 let mineAcc = 0, fdt = 1 / 60; // fdt : durée de l'image courante (fonte/minage indépendants des FPS)
 function mineCrystal(i) {
   const c = crystals.list[i];
-  if (player.bag.length >= player.bagMax && !(S.owned.stockage && trainNear(player.pos, 30))) { if (time - (mineCrystal.warn || -9) > 2) { mineCrystal.warn = time; ui.toast('Sac plein ! Revends au Comptoir du Moyeu.'); audio.deny(); } return; }
+  if (player.bag.length >= player.bagMax && !(S.owned.stockage && trainNear(player.pos, 30))) { if (time - (mineCrystal.warn || -9) > 2) { mineCrystal.warn = time; ui.toast(t('bag.fullHub')); audio.deny(); } return; }
   mineAcc += fdt; c.hp -= fdt / 1.5;
   c.m.scale.set(0.8 * (0.5 + c.hp / 2), 1.8 * (0.5 + c.hp / 2), 0.8 * (0.5 + c.hp / 2));
   if (Math.random() < 0.5) sparks.emit(c.m.position, new THREE.Vector3((Math.random() - 0.5) * 6, Math.random() * 6, (Math.random() - 0.5) * 6), { life: 0.6, size: 0.4, color: '#8fe0ff' });
-  ui.progress(1 - c.hp, 'Glace-mémoire…');
+  ui.progress(1 - c.hp, t('pg.crystal'));
   if (c.hp <= 0) {
     c.alive = false; c.m.visible = false; S.crystals.push(i); ui.progress(null);
     audio.crystal();
-    const MEM = ['…une petite fille riait dans un wagon…', '…« Prochain arrêt : partout. »…', '…le bruit d\'un levier qu\'on tire, très fort…', '…huit robots chantaient en canon…', '…quelqu\'un pleurait dans une capsule…', '…« C. ne doit pas savoir. »…'];
+    const MEM = [0, 1, 2, 3, 4, 5].map(k => t('mem.' + k));
     S.memories++;
-    ui.toast(`<span style="color:#8fe0ff">Souvenir gelé :</span> <i>${MEM[S.memories % MEM.length]}</i>`);
+    ui.toast(`<span style="color:#8fe0ff">${t('mem.frozen')}</span> <i>${MEM[S.memories % MEM.length]}</i>`);
     stash({ icon: '💠', value: 30 });
   }
 }
 function stash(item) {
-  if (S.owned.stockage && trainNear(player.pos, 30)) { (train.storage ||= []).push(item); ui.toast(`${item.icon} → wagon-stockage`); return; }
-  if (player.bag.length >= player.bagMax) { ui.toast('Sac plein ! Revends au Comptoir.'); audio.deny(); return false; }
+  if (S.owned.stockage && trainNear(player.pos, 30)) { (train.storage ||= []).push(item); ui.toast(t('bag.toStorage', { icon: item.icon })); return; }
+  if (player.bag.length >= player.bagMax) { ui.toast(t('bag.fullShop')); audio.deny(); return false; }
   player.bag.push(item); ui.bag(player.bag, player.bagMax); return true;
 }
 function collectNugget(i) {
-  if (player.bag.length >= player.bagMax && !(S.owned.stockage && trainNear(player.pos, 30))) { ui.toast('Sac plein ! Revends au Comptoir du Moyeu.'); audio.deny(); return; }
+  if (player.bag.length >= player.bagMax && !(S.owned.stockage && trainNear(player.pos, 30))) { ui.toast(t('bag.fullHub')); audio.deny(); return; }
   const n = nuggets.list[i]; n.alive = false; n.m.visible = false; S.nuggets.push(i);
   for (let k = 0; k < 20; k++) sparks.emit(n.m.position, new THREE.Vector3((Math.random() - 0.5) * 8, Math.random() * 8, (Math.random() - 0.5) * 8), { life: 0.7, size: 0.5, color: '#ffcc33' });
   audio.pickup(); stash({ icon: '🪙', value: 30 }); pushShared();
 }
 function collectFind(i) {
   const f = finds[i]; S.finds.push(f.id); audio.fanfare();
-  ui.toast(`TROUVAILLE : ${f.name}`, true);
+  ui.toast(t('find.toast', { name: f.name }), true);
   ui.say([{ who: f.name, icon: '✦', color: f.color, text: f.lore }]);
-  refreshFinds(); addCredits(50, 'trouvaille exposée au Hall');
+  refreshFinds(); addCredits(50, t('cr.find'));
 }
 function useInteract(it) {
-  if (it.id === 'dormant') { ui.say([{ who: 'OCTAVE', icon: '◈', color: '#ffb347', beep: 900, text: `${it.label.split(' — ')[0]} : ${it.info}. Ce bâtiment dort depuis le Déraillement. Il se réveillera quand un gardien rentrera chez lui.` }]); return; }
+  if (it.id === 'dormant') { ui.say([{ who: 'OCTAVE', icon: '◈', color: '#ffb347', beep: 900, text: t('dorm.say', { name: it.name || it.label, info: it.info }) }]); return; }
   if (it.id === 'shop') return openShop();
   if (it.id === 'coal') {
-    if (!S.owned.vapeur) { ui.toast('La Charbonnière alimente les locomotives à vapeur. Achète-en une au Comptoir du Moyeu.'); audio.deny(); return; }
-    if (trainNear(it.pos, FUEL_R)) { if (train.coal >= train.maxCoal) { ui.toast('Le wagon à charbon est plein.'); audio.deny(); return; } train.coal = Math.min(train.maxCoal, train.coal + 10); audio.shovel(); ui.toast('+10 charbon'); checkFuel(); return; }
+    if (!S.owned.vapeur) { ui.toast(t('coal.noLoco')); audio.deny(); return; }
+    if (trainNear(it.pos, FUEL_R)) { if (train.coal >= train.maxCoal) { ui.toast(t('coal.full')); audio.deny(); return; } train.coal = Math.min(train.maxCoal, train.coal + 10); audio.shovel(); ui.toast(t('coal.plus10')); checkFuel(); return; }
     return takeFuelSack('coal');
   }
   if (it.id === 'water') {
-    if (!S.owned.vapeur) { ui.toast('Le Château d\'eau remplit les locomotives à vapeur. Achète-en une au Comptoir du Moyeu.'); audio.deny(); return; }
-    if (trainNear(it.pos, FUEL_R)) { if (train.water >= train.maxWater) { ui.toast('Réservoir déjà plein.'); audio.deny(); return; } train.water = train.maxWater; audio.setMelt(1); setTimeout(() => audio.setMelt(0), 900); ui.toast('Réservoir plein'); checkFuel(); return; }
+    if (!S.owned.vapeur) { ui.toast(t('water.noLoco')); audio.deny(); return; }
+    if (trainNear(it.pos, FUEL_R)) { if (train.water >= train.maxWater) { ui.toast(t('water.full')); audio.deny(); return; } train.water = train.maxWater; audio.setMelt(1); setTimeout(() => audio.setMelt(0), 900); ui.toast(t('water.done')); checkFuel(); return; }
     return takeFuelSack('water');
   }
-  if (it.id === 'hall') { ui.say([{ who: 'Hall des trouvailles', icon: '🏛', text: `${S.finds.length} / 5 trouvailles exposées. Elles brillent sous un rayon de lumière dans les mondes.` }]); return; }
+  if (it.id === 'hall') { ui.say([{ who: t('hall.who'), icon: '🏛', text: t('hall.text', { n: S.finds.length }) }]); return; }
   if (it.id === 'iceblock' && S.sheriff === 'ice') {
-    const lines = [{ who: 'Toi', icon: '👤', color: me.color, text: 'Un robot en laiton… figé en plein saut de monocycle. Son chapeau est encore en l\'air.' }];
-    if (!(S.owned.chalumeau && S.owned.vitrine)) lines.push({ who: 'OCTAVE (radio)', icon: '◈', color: '#ffb347', beep: 900, text: 'C\'est SHÉRIF-7 ! Il te faut un chalumeau pour la glace et un wagon-vitrine pour le transporter. Le Comptoir du Moyeu a les deux.' });
+    const lines = [{ who: t('ice.you'), icon: '👤', color: me.color, text: t('ice.look') }];
+    if (!(S.owned.chalumeau && S.owned.vitrine)) lines.push({ who: t('oct.radio'), icon: '◈', color: '#ffb347', beep: 900, text: t('ice.octave') });
     ui.say(lines, () => setStage(S.owned.chalumeau && S.owned.vitrine ? 'melt' : 'gear'));
   }
 }
-function checkFuel() { if (S.stage === STAGES.findIndex(s => s.id === 'fuel') && train.coal >= 10 && train.water >= 50) ui.toast('Plein fait ! Cap à l\'Ouest.'); }
+function checkFuel() { if (S.stage === STAGES.findIndex(s => s.id === 'fuel') && train.coal >= 10 && train.water >= 50) ui.toast(t('fuel.ok')); }
 
 function freeSheriff() {
   ui.progress(null); audio.setMelt(0);
@@ -845,12 +847,12 @@ function freeSheriff() {
   S.sheriff = 'free'; placeSheriff(); audio.crystal();
   const SH = { who: 'SHÉRIF-7', icon: '🤠', color: '#ffcc33', beep: 500 };
   ui.say([
-    { ...SH, text: 'BZZZT— …YEEE-HAW ? Où suis-je ? Pourquoi il fait si froid ? Où sont mes cactus ?!' },
-    { ...SH, text: 'Je faisais ma ronde à midi pile… le Moyeu a clignoté… et PAF. Gelé en plein saut. La honte.' },
-    { ...SH, text: 'Ramène-moi à Poussière-sur-Rail, partenaire. Je monte dans ta vitrine. Roule doucement, j\'ai le mal des rails.' },
+    { ...SH, text: t('sh.found1') },
+    { ...SH, text: t('sh.found2') },
+    { ...SH, text: t('sh.found3') },
   ], () => {
     if (S.owned.vitrine && trainNear(gelure.iceBlockPos, 45)) { S.sheriff = 'carried'; S.carrier = netc.id ?? 'me'; setStage('carry'); }
-    else { ui.toast(S.owned.vitrine ? 'Amène ton train (avec la vitrine) près du Shérif : il montera tout seul.' : 'Il te faut le wagon-vitrine (Comptoir du Moyeu) pour emmener le Shérif.'); }
+    else { ui.toast(S.owned.vitrine ? t('sh.needTrain') : t('sh.needVitrine')); }
     pushShared();
   });
 }
@@ -862,12 +864,12 @@ const MISSION_BY_SLOT = [null, 5, 3, 1, 2, 7, 0, 6];
 function myMission() { if (!netc.online || !me.slot || !octuor) return null; const i = MISSION_BY_SLOT[me.slot % 8]; const g = octuor.G[i]; return g ? { i, g, st: octuor.status()[g.L.code] || 'lost' } : null; }
 function missionText() {
   const m = myMission(); if (!m) return null; const L = m.g.L, home = BIOMES[L.home], stuck = BIOMES[L.stuckIn], myQuay = BIOMES[STATIONS[me.slot % 8]];
-  const need = { 0: 'grappin-aimant + wagon-plateau', 1: 'lance-filet + wagon-vitrine', 2: 'foreuse + treuil + wagon-vitrine', 3: 'ancre de gravité + wagon-vitrine', 5: 'cryo-wagon', 6: 'les 7 autres gardiens rentrés + wagon-vitrine', 7: 'stabilisateur + sécateur + wagon-vitrine' }[m.i];
-  const head = `Ta mission : ramener <b>${L.code}</b> chez lui (<b>${home.name}</b>).`;
-  if (m.st === 'lost') return `${head}<small>Il est coincé à <b>${stuck.name}</b> (${stuck.dir}). Ta draisine t'attend à ton quai <b>${myQuay.dir}</b>. Il te faudra : ${need} (Comptoir). Crédits : fragments (E), trouvailles, glace-mémoire, pépites.</small>`;
-  if (m.st === 'free') return `${head}<small>Il est libre ! Amène ton train avec ${need.split('+').pop().trim()} à côté de lui, puis [E].</small>`;
-  if (m.st === 'carried') return `${head}<small>Il est à bord : roule jusqu'à son piédestal, au terminus de <b>${home.name}</b> (${home.dir}), et arrête-toi.</small>`;
-  return `Mission accomplie : <b>${L.code}</b> est rentré ! <small>Aide les autres passagers (TAB pour voir où ils sont).</small>`;
+  const need = t('mis.need' + m.i);
+  const head = t('mis.head', { code: L.code, home: home.name });
+  if (m.st === 'lost') return head + t('mis.lost', { stuck: stuck.name, dir: stuck.dir, quay: myQuay.dir, need });
+  if (m.st === 'free') return head + t('mis.free', { wagon: need.split('+').pop().trim() });
+  if (m.st === 'carried') return head + t('mis.carried', { home: home.name, dir: home.dir });
+  return t('mis.done', { code: L.code });
 }
 setInterval(() => { if (!started) return; const t = missionText(); if (t && t !== missionText.last) { missionText.last = t; ui.objective(t); } }, 1500);
 function objectivePos() {
@@ -903,18 +905,18 @@ function renderKeys() {
     const row = document.createElement('div'); row.className = 'keyrow'; row.innerHTML = `<span>${label}</span>`;
     [0, 1].forEach(slot => {
       const b = document.createElement('button'); b.textContent = keyLabel(SET.keys[act][slot]);
-      b.onclick = () => { b.classList.add('wait'); b.textContent = 'Appuie…'; input.capture = code => { if (code !== 'Escape' || act === 'pause') { SET.keys[act] = [...SET.keys[act]]; SET.keys[act][slot] = code; } applySettings(); renderKeys(); }; };
+      b.onclick = () => { b.classList.add('wait'); b.textContent = t('key.wait'); input.capture = code => { if (code !== 'Escape' || act === 'pause') { SET.keys[act] = [...SET.keys[act]]; SET.keys[act][slot] = code; } applySettings(); renderKeys(); }; };
       row.appendChild(b);
     });
     box.appendChild(row);
   }
 }
 function updateLockHint() {
-  let t = '';
+  let msg = '';
   if (!ui.panel && !ui.dialogOpen && !cinematic && input.wantLock && !input.mouse.locked && $('endcard').classList.contains('hidden')) {
-    t = input.lockFailed ? 'Capture de la souris indisponible ici : maintiens le clic gauche ou droit et glisse pour tourner' : 'Clique pour capturer la souris · ou maintiens le clic droit pour tourner';
+    msg = input.lockFailed ? t('lock.failed') : t('lock.click');
   }
-  ui.lockHint(t);
+  ui.lockHint(msg);
 }
 input.canLock = () => !ui.panel && !cinematic && !ui.dialogOpen;
 ui.setKeys(SET.keys);
@@ -925,7 +927,7 @@ ui.setKeys(SET.keys);
   });
   for (const k of ['master', 'music', 'sfx', 'ambience', 'fov', 'sens']) $('s-' + k).oninput = e => { SET[k] = +e.target.value; $('o-fov').textContent = SET.fov + '°'; $('o-sens').textContent = (+SET.sens).toFixed(2); applySettings(); if (k === 'sfx') audio.ui(); };
   for (const k of ['bloom', 'shadows', 'shake', 'compass', 'invertY', 'smooth', 'hints', 'fp']) $('s-' + k).onchange = e => { SET[k] = e.target.checked; applySettings(); };
-  $('s-quality').onchange = e => { SET.quality = e.target.value; saveSettings(SET); ui.toast('Qualité appliquée au prochain lancement (page rechargée).'); setTimeout(() => location.reload(), 900); };
+  $('s-quality').onchange = e => { SET.quality = e.target.value; saveSettings(SET); ui.toast(t('q.applied')); setTimeout(() => location.reload(), 900); };
   $('keys-reset').onclick = () => { SET.keys = JSON.parse(JSON.stringify(DEFAULT_SET.keys)); applySettings(); renderKeys(); };
   $('resume').onclick = () => { ui.closePanels(); input.wantLock = true; input.lock(); };
   $('to-title').onclick = () => { saveState(S); ui.hidePanels?.(); document.getElementById('pause')?.classList.add('hidden');
@@ -953,8 +955,8 @@ function frame() {
   if (input.ah('pause') && !(performance.now() - input.lastUnlock < 300 && ui.panel === 'pause')) { if (ui.panel) { ui.closePanels(); input.wantLock = true; } else if (!cinematic && !ui.dialogOpen) openPause(); }
   if (input.hit('Help') || input.ah('help')) ui.toggleHelp();
   updateLockHint();
-  if (input.ah('map')) { if (ui.panel === 'map') ui.closePanels(); else if (compass.event) { ui.toast('🧭 La boussole est perturbée : impossible de lire la carte pour l\'instant.'); audio.deny(); } else { ui.openPanel('map'); drawMap(); } }
-  if (ui.panel === 'map' && compass.event) { ui.closePanels(); ui.toast('🧭 La carte se brouille avec la boussole…'); }
+  if (input.ah('map')) { if (ui.panel === 'map') ui.closePanels(); else if (compass.event) { ui.toast(t('map.blocked')); audio.deny(); } else { ui.openPanel('map'); drawMap(); } }
+  if (ui.panel === 'map' && compass.event) { ui.closePanels(); ui.toast(t('map.blur')); }
   if (ui.panel === 'map') drawMap();
   if (input.ah('interact') && ui.dialogOpen) { ui.advance(); input.consume('interact'); }
   if (input.hit('Mouse0') && ui.dialogOpen && input.mouse.locked) ui.advance();
@@ -966,7 +968,7 @@ function frame() {
     else { camZoom = Math.max(2.2, Math.min(22, camZoom * (1 + input.wheel * 0.12))); if (input.wheel < 0 && camZoom <= 2.2) SET.fp = true; }
     saveSettings(SET);
   }
-  if (!busy && input.ah('view')) { SET.fp = !SET.fp; saveSettings(SET); ui.toast(SET.fp ? 'Vue à la 1re personne' : 'Vue à la 3e personne'); }
+  if (!busy && input.ah('view')) { SET.fp = !SET.fp; saveSettings(SET); ui.toast(SET.fp ? t('view.fp') : t('view.tp')); }
   if (input.ah('hints')) { SET.hints = !SET.hints; saveSettings(SET); }
   player.fp = SET.fp;
   if (!busy) player.look(input, SET.sens, SET.invertY, SET.smooth);
@@ -978,12 +980,12 @@ function frame() {
     if (input.a('back')) tin.throttle = -1;
     tin.brake = input.a('jump');
     if (train.kind === 'draisine') tin.pump = input.ah('action');
-    else if (input.ah('action')) { const r = train.shovel(); if (r === true) { audio.shovel(); for (let k = 0; k < 10; k++) sparks.emit(locoCabWorld(train).add(new THREE.Vector3(0, 0.6, 0)), new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 4, (Math.random() - 0.5) * 3), { life: 0.5, size: 0.4, color: '#ff7a2a' }); } else if (r === 'empty') { audio.deny(); ui.toast('Wagon à charbon vide ! Recharge à la Charbonnière du Moyeu.'); } }
+    else if (input.ah('action')) { const r = train.shovel(); if (r === true) { audio.shovel(); for (let k = 0; k < 10; k++) sparks.emit(locoCabWorld(train).add(new THREE.Vector3(0, 0.6, 0)), new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 4, (Math.random() - 0.5) * 3), { life: 0.5, size: 0.4, color: '#ff7a2a' }); } else if (r === 'empty') { audio.deny(); ui.toast(t('coal.empty')); } }
     if (input.ah('left')) { train.nudgePref(-1); audio.clunk(); }   // aiguillage : A = à gauche (par rapport au sens de marche), D = à droite, la touche opposée revient tout droit
     if (input.ah('right')) { train.nudgePref(1); audio.clunk(); }
     if (input.ah('turn')) {
-      if (train.turnAround()) { audio.whistle(0.5); audio.noiseBurst(audio.now, 1.2, 900, 0.6, 0.5, 'lowpass'); for (let k = 0; k < 40; k++) steam.emit(train.loco.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, 0.5, (Math.random() - 0.5) * 6)), new THREE.Vector3((Math.random() - 0.5) * 3, 2 + Math.random() * 3, (Math.random() - 0.5) * 3), { life: 1.6, size: 2.2, color: '#ffffff', alpha: 0.7 }); ui.toast('Vérin de retournement : demi-tour !'); }
-      else { audio.deny(); ui.toast(Math.abs(train.speed) >= 0.6 ? 'Arrête le train pour faire demi-tour.' : 'Pas ici : tout le train doit être sur les rails (éloigne-toi du butoir).'); }
+      if (train.turnAround()) { audio.whistle(0.5); audio.noiseBurst(audio.now, 1.2, 900, 0.6, 0.5, 'lowpass'); for (let k = 0; k < 40; k++) steam.emit(train.loco.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, 0.5, (Math.random() - 0.5) * 6)), new THREE.Vector3((Math.random() - 0.5) * 3, 2 + Math.random() * 3, (Math.random() - 0.5) * 3), { life: 1.6, size: 2.2, color: '#ffffff', alpha: 0.7 }); ui.toast(t('turn.ok')); }
+      else { audio.deny(); ui.toast(Math.abs(train.speed) >= 0.6 ? t('turn.moving') : t('turn.here')); }
     }
     if (input.ah('whistle')) { audio.whistle(1.3); netc.send({ t: 'event', e: 'whistle' }); for (let k = 0; k < 25; k++) steam.emit((train.loco.userData.whistle ? train.loco.userData.whistle.getWorldPosition(new THREE.Vector3()) : train.loco.localToWorld(new THREE.Vector3(0.5, 3.4, 1))), new THREE.Vector3(Math.random() * 2, 4 + Math.random() * 3, 0), { life: 1.2, size: 1.2, color: '#fff', alpha: 0.8 }); }
     if (input.ah('interact')) { player.mode = 'foot'; cabFace = 0; cabTurn = 0; const side = train.loco.localToWorld(new THREE.Vector3(2.6, 0, train.loco.userData.cab.z)); player.pos.copy(side); player.pos.y = player.groundAt(side.x, side.z) + 0.5; audio.clunk(); input.consume('interact'); }
@@ -994,7 +996,7 @@ function frame() {
   if (S.owned.convoyeur && train.head && train.head.length() < 90 && Math.abs(train.speed) < 1) { train.coal = Math.min(train.maxCoal, train.coal + dt * 4); train.water = Math.min(train.maxWater, train.water + dt * 10); }
 
   // événements du train
-  for (const ev of train.events) { if (ev === 'switch') { audio.clunk(); if (time - lastSwitchEvt > 1) { lastSwitchEvt = time; } } if (ev === 'buffer') { audio.clunk(); ui.toast('Butoir !'); } }
+  for (const ev of train.events) { if (ev === 'switch') { audio.clunk(); if (time - lastSwitchEvt > 1) { lastSwitchEvt = time; } } if (ev === 'buffer') { audio.clunk(); ui.toast(t('buffer')); } }
   train.events.length = 0;
   // son & fumée de la loco
   const spd = Math.abs(train.speed);
@@ -1040,7 +1042,7 @@ function frame() {
       const r = remotes.get(player.rideId);
       if (!r) player.mode = 'foot';
       else { const c = r.train.loco.localToWorld(new THREE.Vector3(1.2, 1.45, r.train.loco.userData.cab.z)); player.pos.copy(c); player.avatar.position.copy(c); player.avatar.rotation.y = r.train.loco.rotation.y;
-        ui.prompt(`🪑 Tu es <b>passager</b> du train de <b style="color:${r.color}">${r.name}</b> — c'est lui qui conduit · [E] descendre`);
+        ui.prompt(t('ride.prompt', { color: r.color, name: r.name }));
         if (input.ah('interact') && !busy) { player.mode = 'foot'; player.pos.x += 3; } }
     }
   }
@@ -1050,7 +1052,7 @@ function frame() {
   const sec = sectorIndex(player.pos.x, player.pos.z), R = Math.hypot(player.pos.x, player.pos.z);
   const inGelure = sec === 5 && R > 140;
   if (R > 180 && started && !cinematic && !ui.dialogOpen) { S.seen ??= []; if (!S.seen.includes(sec)) { S.seen.push(sec); saveState(S); const L = WORLD_LORE[sec];
-    if (L) { ui.toast(`<b>${BIOMES[sec].name}</b> — ${BIOMES[sec].tagline}`); ui.say([{ who: 'OCTAVE (radio)', icon: '◈', color: '#ffb347', beep: 900, text: L.intro }]); } } }
+    if (L) { ui.toast(`<b>${BIOMES[sec].name}</b> — ${BIOMES[sec].tagline}`); ui.say([{ who: t('oct.radio'), icon: '◈', color: '#ffb347', beep: 900, text: L.intro }]); } } }
   const dVeh = (() => { let d = 1e9; for (const m of [train.loco, ...train.wagons.map(w => w.mesh)]) d = Math.min(d, player.pos.distanceTo(m.position)); return d; })();
   const heatR = train.kind === 'vapeur' ? (S.owned.dortoir ? 22 : 15) : 8; // bulle de chaleur : chaudière (et dortoir)
   const warmTrain = dVeh < heatR;
@@ -1064,17 +1066,17 @@ function frame() {
     player.oxy ??= 100;
     if (!safe) player.oxy = Math.max(0, player.oxy - dt * (100 / 75)); // ~75 s d'autonomie loin du train
     else player.oxy = Math.min(100, player.oxy + dt * 30);
-    const msg = safe ? (player.oxy < 100 ? 'Recharge d\'air…' : '') : (player.oxy < 30 ? 'Air presque épuisé : retourne à ton train !' : 'Loin du train : la combinaison consomme sa réserve d\'air');
+    const msg = safe ? (player.oxy < 100 ? t('oxy.recharge') : '') : (player.oxy < 30 ? t('oxy.low') : t('oxy.far'));
     ui.oxy(player.oxy, player.oxy < 100 || !safe, msg);
-    if (!safe && player.oxy < 30 && !oxyWarned) { oxyWarned = true; ui.toast('OCTAVE : ta réserve d\'air baisse. L\'air d\'Halcyre est irrespirable loin des voies, reste près de ton train.'); audio.beeps(4, 900); }
+    if (!safe && player.oxy < 30 && !oxyWarned) { oxyWarned = true; ui.toast(t('oxy.warn')); audio.beeps(4, 900); }
     if (safe) oxyWarned = false;
     if (player.oxy <= 0 && !coldFaint) {
-      coldFaint = true; ui.fade(true, true); ui.toast('À bout d\'air… OCTAVE te ramène à ton train.', true);
+      coldFaint = true; ui.fade(true, true); ui.toast(t('oxy.faint'), true);
       setTimeout(() => { const c = locoCabWorld(train); player.pos.set(c.x + 3, player.groundAt(c.x + 3, c.z) + 0.5, c.z); player.oxy = 60; coldFaint = false; ui.fade(false, true); }, 1300);
     }
   }
   if (player.temp <= 0 && !coldFaint) {
-    coldFaint = true; ui.fade(true, true); ui.toast('Tu as gelé… OCTAVE te ramène près de ton train.', true);
+    coldFaint = true; ui.fade(true, true); ui.toast(t('cold.faint'), true);
     setTimeout(() => { const c = locoCabWorld(train); player.pos.set(c.x + 3, player.groundAt(c.x + 3, c.z) + 0.5, c.z); player.temp = 60; coldFaint = false; ui.fade(false, true); }, 1300);
   }
 
@@ -1133,7 +1135,7 @@ function frame() {
       audio.noiseBurst(audio.now, 0.5, 400, 0.9, 0.35, 'lowpass'); audio.clack();
       for (let q = 0; q < 50; q++) sparks.emit(hit.clone().add(new THREE.Vector3(0, 1.5, 0)), new THREE.Vector3((Math.random() - 0.5) * 12, Math.random() * 8, (Math.random() - 0.5) * 12), { life: 0.7, size: 0.35, color: q % 2 ? '#ffd27a' : '#ff8a3a' });
       stats.kick = 0.4;
-      ui.toast(`💥 BONK ! Tu traverses le train de <b style="color:${r.color}">${r.name}</b> (déphasage)`);
+      ui.toast(t('bonk', { color: r.color, name: r.name }));
     }
     r.touching = true;
   }
@@ -1150,7 +1152,7 @@ function frame() {
   const friends = [...remotes.entries()].filter(([, r]) => r.state).map(([id, r]) => ({ id, name: r.name, color: r.color, pos: r.avatar.position }));
   compass.update(dt, { yaw: player.yaw, pos: focus, hubFactor: amb.hub, biome: amb.biome, friends, objective: objectivePos(), enabled: SET.compass && !cinematic }, (start, end) => {
     if (start) { pheno = start; ui.toast(PHENO_INFO[start].msg, false); if (start === 'magnetique' || start === 'aurore') audio.beeps(5, 200); }
-    if (end) { pheno = null; ui.toast('La boussole se calme.'); }
+    if (end) { pheno = null; ui.toast(t('compass.calm')); }
   });
   const pf = pheno && PHENO_INFO[pheno];
   phenoK += ((pf ? 1 : 0) - phenoK) * Math.min(1, dt * 0.5);
@@ -1160,7 +1162,7 @@ function frame() {
   sun.color.copy(amb.sun); hemi.color.copy(amb.skyTop).lerp(WHITE, 0.5); hemi.groundColor.copy(amb.fog).multiplyScalar(0.6);
   sky.mesh.position.copy(camera.position);
   sun.position.copy(focus).addScaledVector(SUN_DIR, 200); sun.target.position.copy(focus);
-  const bName = amb.hub > 0.5 ? 'Le Moyeu' : BIOMES[amb.biome].name;
+  const bName = amb.hub > 0.5 ? t('tab.hub') : BIOMES[amb.biome].name;
   ui.world(bName, amb.hub > 0.5 ? '#ffd27a' : BIOMES[amb.biome].skyBot);
   ambTimer += dt;
   if (ambTimer > 0.5) { ambTimer = 0;
@@ -1191,8 +1193,8 @@ function questTick() {
   if (st === 'fuel' && !questGuard && train.head && train.head.distanceTo(western.pedestal) < 110) {
     questGuard = true;
     ui.say([
-      { who: 'Cactus-automate pianiste', icon: '🌵', color: '#7ad05a', beep: 300, text: 'Plink… plonk… Étranger ! Le Shérif-7 a disparu depuis le Déraillement. Plus personne ne surveille midi pile.' },
-      { who: 'Cactus-automate pianiste', icon: '🌵', color: '#7ad05a', beep: 300, text: 'Le dernier qui l\'a vu dit qu\'il a été aspiré vers le SUD-OUEST. Là où il fait si froid que même les vagues gèlent.' },
+      { who: t('cactus.who'), icon: '🌵', color: '#7ad05a', beep: 300, text: t('cactus.1') },
+      { who: t('cactus.who'), icon: '🌵', color: '#7ad05a', beep: 300, text: t('cactus.2') },
     ], () => { setStage('find'); questGuard = false; });
   }
   if (st === 'find' && !questGuard && player.pos.distanceTo(gelure.iceBlockPos) < 22 && !ui.dialogOpen) { questGuard = true; useInteract({ id: 'iceblock' }); setTimeout(() => questGuard = false, 3000); }
@@ -1200,11 +1202,11 @@ function questTick() {
   if (st === 'buy' && S.owned.vapeur) setStage('fuel');
   if (st === 'gear' && S.owned.chalumeau && S.owned.vitrine) setStage('melt');
   if (S.sheriff === 'free' && S.owned.vitrine && trainNear(gelure.iceBlockPos, 45) && !ui.dialogOpen && player.pos.distanceTo(gelure.iceBlockPos) < 30) {
-    S.sheriff = 'carried'; S.carrier = netc.id ?? 'me'; setStage('carry'); pushShared(); ui.toast('SHÉRIF-7 saute dans la vitrine !', true); audio.beeps(8, 500);
+    S.sheriff = 'carried'; S.carrier = netc.id ?? 'me'; setStage('carry'); pushShared(); ui.toast(t('sh.jump'), true); audio.beeps(8, 500);
   }
   if (S.sheriff === 'carried') {
     const ct = sheriffCarrierTrain();
-    if (ct === train && ct.head && ct.head.distanceTo(western.pedestal) < 75 && Math.abs(ct.speed) >= 6 && time - (questTick.slow || -99) > 8) { questTick.slow = time; ui.toast('Ralentis pour déposer SHÉRIF-7 au piédestal (moins de 6 m/s).'); }
+    if (ct === train && ct.head && ct.head.distanceTo(western.pedestal) < 75 && Math.abs(ct.speed) >= 6 && time - (questTick.slow || -99) > 8) { questTick.slow = time; ui.toast(t('sh.slow')); }
     if (ct && ct.head && ct.head.distanceTo(western.pedestal) < 75 && Math.abs(ct.speed) < 6 && ct === train) {
       S.sheriff = 'home'; S.carrier = null; setStage('done'); pushShared(); deliveryCinematic();
     }
@@ -1331,7 +1333,7 @@ window.__diag = diag;
 if (diag.gpu.software) { pixelRatio = Math.min(pixelRatio, 0.42); resize(); }
 setTimeout(() => { if (!diag.gpu.software) return;
   if (bubbles.air) bubbles.air.mesh.material.uniforms.steps.value = 10;
-  ui.toast('⛔ Pas de vraie carte graphique détectée (' + (/basic render/i.test(diag.gpu.gpu) ? 'pilote Windows de base : installe le pilote graphique' : 'rendu logiciel') + '). Mode secours activé. F3 pour le détail.'); }, 4000);
+  ui.toast(t('gpu.none', { why: /basic render/i.test(diag.gpu.gpu) ? t('gpu.basic') : t('gpu.soft') })); }, 4000);
 // distance de visibilité (brouillard ~6 %) : règle camera.far et le masquage par distance
 function updateRange() {
   const D = Math.min(1500, 1.7 / Math.max(0.0005, scene.fog.density));

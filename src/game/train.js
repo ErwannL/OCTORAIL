@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { buildSteamLoco, buildDraisine, buildWagonModel } from '../world/models.js';
+import { t } from '../i18n.js';
 
 
 export const LOCOS = {
-  draisine: { name: 'Draisine à bras', maxSpeed: 9, accel: 2.2, needsFuel: false },
-  vapeur:   { name: 'Vapeur « Vieille-Bouilloire »', maxSpeed: 26, accel: 3.2, needsFuel: true },
+  draisine: { name: t('loco.draisine'), maxSpeed: 9, accel: 2.2, needsFuel: false },
+  vapeur:   { name: t('loco.vapeur'), maxSpeed: 26, accel: 3.2, needsFuel: true },
 };
 export const WAGON_TYPES = {
-  charbon:  { name: 'Wagon à charbon', color: '#2a2a2a', price: 0 },
+  charbon:  { name: t('wagon.charbon'), color: '#2a2a2a', price: 0 },
   stockage: { name: 'Wagon-stockage', color: '#7a4a24', price: 40 },
   vitrine:  { name: 'Wagon-vitrine', color: '#c9a25a', price: 80 },
   dortoir:  { name: 'Wagon-dortoir', color: '#3a5a7a', price: 60 },
@@ -185,11 +186,11 @@ export class Train {
   upcomingExits() { return this.approach().exits; }
   // libellé de l'aiguillage devant : dépend de ce que la voie permet réellement
   switchText() {
-    const a = this.approach(); if (a.exits.length < 2) return 'TOUT DROIT';
+    const a = this.approach(); if (a.exits.length < 2) return t('hud.straight');
     const nb = a.exits.filter(x => !x.branch), pool = nb.length ? nb : a.exits;
     const straight = pool.reduce((x, y) => Math.abs(y.lat) < Math.abs(x.lat) ? y : x);
-    if (a.chosen === straight) return 'TOUT DROIT';
-    return a.chosen.lat > straight.lat ? 'À DROITE' : 'À GAUCHE';
+    if (a.chosen === straight) return t('hud.straight');
+    return a.chosen.lat > straight.lat ? t('hud.right') : t('hud.left');
   }
 
   advance(ds) {

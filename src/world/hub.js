@@ -5,6 +5,7 @@ import { BIOMES } from './biomes.js';
 import { textSprite } from './tracks.js';
 import { COLLIDERS } from './colliders.js';
 import { buildBalustrade, buildQuai } from './quais.js';
+import { t } from '../i18n.js';
 
 const PI = Math.PI, H = PI / 2;
 const at = (a, r) => [Math.cos(a) * r, -Math.sin(a) * r];
@@ -90,10 +91,10 @@ export function buildHub(scene, interact) {
   scene.add(g);
   g.updateMatrixWorld(true);
   const wp = (m, dx = 0, dz = 3) => m.localToWorld(new THREE.Vector3(dx, 0, dz));
-  interact.add({ id: 'coal', pos: wp(machines.coal, 0, 4.5), r: 5, label: 'Charbonnière — [E] prendre du charbon' });
-  interact.add({ id: 'water', pos: wp(machines.water, 0, 3.5), r: 5, label: 'Château d\'eau — [E] remplir le réservoir du train' });
-  interact.add({ id: 'shop', pos: wp(machines.shop, 0, 3.2), r: 4.5, label: 'Comptoir — [E] améliorations' });
-  interact.add({ id: 'hall', pos: wp(machines.hall, 0, 4), r: 6, label: 'Hall des trouvailles' });
+  interact.add({ id: 'coal', pos: wp(machines.coal, 0, 4.5), r: 5, label: t('it.coal') });
+  interact.add({ id: 'water', pos: wp(machines.water, 0, 3.5), r: 5, label: t('it.water') });
+  interact.add({ id: 'shop', pos: wp(machines.shop, 0, 3.2), r: 4.5, label: t('it.shop') });
+  interact.add({ id: 'hall', pos: wp(machines.hall, 0, 4), r: 6, label: t('it.hall') });
   // --- collisions du Moyeu
   for (let p = 0; p < 8; p++) { const a = p * PI / 4 + PI / 8; const [x, z] = at(a, 6.6); COLLIDERS.circle(x, z, 1.15, 3.6); }
   const W = (m, lx, lz) => m.localToWorld(new THREE.Vector3(lx, 0, lz));
@@ -189,7 +190,7 @@ function coalMachine() {
   const fly = new THREE.Group(); fly.position.set(-4.4, 1.3, -1);
   const fk = new Kit(); fk.add(G.tor(1.0, 0.12, 6, 28), iron, { r: [0, H, 0] }); for (let i = 0; i < 6; i++) fk.add(G.box(0.08, 1.9, 0.12), iron, { r: [i * PI / 6, 0, 0] });
   fly.add(fk.build()); grp.add(fly); grp.userData.fly = fly;
-  const tex = textSprite(['CHARBONNIÈRE', 'Constructeur n°1'], { bg: '#20160f', fg: '#ffd88a', border: '#c9a25a' });
+  const tex = textSprite([t('sign.coal1'), t('sign.coal2')], { bg: '#20160f', fg: '#ffd88a', border: '#c9a25a' });
   const s = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.5), new THREE.MeshBasicMaterial({ map: tex })); s.position.set(0, 3.6, 1.62); grp.add(s);
   return grp;
 }
@@ -247,7 +248,7 @@ function shopKiosk() {
   // lanternes
   for (const x of [-3.4, 3.4]) { k.add(G.box(0.35, 0.5, 0.35), MAT.iron(), { p: [x, 4.2, 1.8] }); k.add(G.box(0.25, 0.35, 0.25), glow('#ffcf7a', 3), { p: [x, 4.2, 1.8] }); }
   grp.add(k.build());
-  const tex = textSprite(['COMPTOIR', 'améliorations'], { bg: '#2b1d12', fg: '#ffd88a', border: '#c9a25a' });
+  const tex = textSprite([t('sign.shop1'), t('sign.shop2')], { bg: '#2b1d12', fg: '#ffd88a', border: '#c9a25a' });
   const s = new THREE.Mesh(new THREE.PlaneGeometry(4, 2), new THREE.MeshBasicMaterial({ map: tex })); s.position.set(0, 4.9, -1.38); grp.add(s);
   return grp;
 }
@@ -284,7 +285,7 @@ function findsHall() {
   grp.add(k.build());
   const glass = new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.1, roughness: 0, metalness: 0.5, depthWrite: false });
   for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.5, 1.15), glass); c.position.set(-4 + i * 2, 2.65, 0.6); grp.add(c); }
-  const tex = textSprite(['HALL DES', 'TROUVAILLES'], { bg: '#162430', fg: '#bfe9ff', border: '#5aa0c9' });
+  const tex = textSprite([t('sign.hall1'), t('sign.hall2')], { bg: '#162430', fg: '#bfe9ff', border: '#5aa0c9' });
   const s = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.6), new THREE.MeshBasicMaterial({ map: tex })); s.position.set(0, 6.1, -1.08); grp.add(s);
   return grp;
 }

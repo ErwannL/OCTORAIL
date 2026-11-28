@@ -205,3 +205,4 @@ select { background: rgba(0,0,0,0.5); border: 1px solid var(--line); color: var(
 .lang-switch button { padding: 3px 8px; font-size: 12px; background: #2a2018; color: var(--ink); box-shadow: none; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; opacity: 0.7; }
 .lang-switch button.on { background: linear-gradient(#e2b45a, #a8742a); color: #2a1606; opacity: 1; }
 .lang-row .lang-switch { display: inline-flex; gap: 6px; }
+@media (max-height: 860px) { #title .logo h1 { font-size: clamp(48px, 9vh, 120px); margin: 0; } #title .tag { margin: 4px 0 10px; } #title .menu { padding-top: 14px; padding-bottom: 12px; gap: 8px; } #title .hint { display: none; } } @media (max-height: 640px) { #title .tag, #title .credits { display: none; } }

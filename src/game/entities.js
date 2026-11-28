@@ -4,6 +4,7 @@ import { buildSheriffModel } from '../world/models.js';
 import { buildFindModel } from './finds.js';
 import { mulberry } from '../util/noise.js';
 import { sectorIndex } from '../world/biomes.js';
+import { t } from '../i18n.js';
 
 const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, ...o });
 
@@ -147,6 +148,7 @@ export const FINDS = [
   { id: 'flocon', name: 'Flocon éternel', world: 5, lore: '« Il ne fond pas. Il a l\'air d\'attendre quelque chose. »', color: '#dff6ff' },
   { id: 'boussole', name: 'Boussole du retour', world: 5, lore: '« Elle ne pointe pas le nord. Elle pointe les capsules du Moyeu. »', color: '#c9973f' },
 ];
+for (const f of FINDS) { f.name = t('find.' + f.id + '.name'); f.lore = t('find.' + f.id + '.lore'); }
 export function buildFinds(scene, terrain, net) {
   const rnd = mulberry(4040); const out = [];
   for (const f of FINDS) {

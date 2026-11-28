@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildSteamLoco, buildWagonModel } from '../world/vehicles.js';
 import { buildAvatarModel, buildSheriffModel } from '../world/characters.js';
+import { t } from '../i18n.js';
 
 const W = 300, H = 200, T = 3.6, FPS = 24;
 const PI = Math.PI;
@@ -103,7 +104,7 @@ const DEMOS = {};
 
 // 1. Locomotive à vapeur : roule, fumée, bielles, pelletée de charbon
 DEMOS.vapeur = {
-  cap: 'Elle roule à 26 m/s… tant que tu la nourris.',
+  cap: t('pv.vapeur'),
   build() {
     const scene = mkScene('#2a1f15'), cam = cam3(19); ground(scene, '#34261a'); const tr = track(scene, 40);
     const loco = buildSteamLoco(); scene.add(loco); look(cam, [-24, 5, 0.5], [0, 2.7, 0.4]);
@@ -133,7 +134,7 @@ DEMOS.vapeur = {
 
 // 2. Chalumeau : la glace fond, vapeur, libère une pépite
 DEMOS.chalumeau = {
-  cap: 'Maintiens [F] : la glace fond, ce qu\'elle cache est libéré.',
+  cap: t('pv.chalumeau'),
   build() {
     const scene = mkScene('#1b1e26', { sun: 1.6 }), cam = cam3(36); ground(scene, '#2a2622'); look(cam, [0.6, 2.2, 7.2], [-0.4, 0.9, 0]);
     const ice = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.8, 1.8), new THREE.MeshPhysicalMaterial({ color: '#9fe6ff', transparent: true, opacity: 0.62, roughness: 0.08, metalness: 0, emissive: '#2a7aa0', emissiveIntensity: 0.35 })); scene.add(ice);
@@ -165,7 +166,7 @@ DEMOS.chalumeau = {
       draw(ctx, tn) {
         label(ctx, 'F', 26, 28, { size: 24 }); ctx.save(); ctx.strokeStyle = '#ffe3a8'; ctx.lineWidth = 2; roundRect(ctx, 10, 12, 32, 32, 7); ctx.stroke(); ctx.restore();
         gauge(ctx, 50, 16, 110, 22, sm(seg(tn, 0.05, 0.82)), '#ff8a1a', 'FONTE');
-        if (tn > 0.62 && tn < 0.97) label(ctx, '+ libéré !', W / 2 + 40, 62, { size: 22, color: '#ffd65a' });
+        if (tn > 0.62 && tn < 0.97) label(ctx, t('pv.freed'), W / 2 + 40, 62, { size: 22, color: '#ffd65a' });
       },
     };
   },
@@ -173,7 +174,7 @@ DEMOS.chalumeau = {
 
 // 3. Wagon-vitrine : le robot saute dedans
 DEMOS.vitrine = {
-  cap: 'Le robot-gardien voyage en sécurité, sous verre.',
+  cap: t('pv.vitrine'),
   build() {
     const scene = mkScene('#2a1f17'), cam = cam3(27); ground(scene, '#34261a'); track(scene, 30);
     const wag = buildWagonModel('vitrine'); scene.add(wag); look(cam, [-16, 5.5, -1.5], [0, 2.4, -2.2]);
@@ -193,7 +194,7 @@ DEMOS.vitrine = {
         st.intensity = inside ? 4 + 4 * Math.sin(clamp((tn - 0.62) / 0.3) * PI) : 4;
       },
       draw(ctx, tn) {
-        if (tn > 0.66 && tn < 0.98) { label(ctx, '✔ en sécurité', W / 2, 24, { size: 18, color: '#a9f0a0' }); }
+        if (tn > 0.66 && tn < 0.98) { label(ctx, t('pv.safe'), W / 2, 24, { size: 18, color: '#a9f0a0' }); }
       },
     };
   },
@@ -201,7 +202,7 @@ DEMOS.vitrine = {
 
 // 4. Wagon-stockage : les pépites volent dedans
 DEMOS.stockage = {
-  cap: 'Tout ce que tu ramasses près du train y est rangé.',
+  cap: t('pv.stockage'),
   build() {
     const scene = mkScene('#2a1f17'), cam = cam3(25); ground(scene, '#34261a'); track(scene, 30);
     const wag = buildWagonModel('stockage'); scene.add(wag); look(cam, [-16, 5.5, -0.5], [0, 2.4, -0.5]);
@@ -229,7 +230,7 @@ DEMOS.stockage = {
 
 // 5. Doublure isotherme : blizzard, comparaison de la jauge de froid
 DEMOS.doublure = {
-  cap: 'Tu gèles 3× moins vite : la jauge descend lentement.',
+  cap: t('pv.doublure'),
   build() {
     const scene = mkScene('#1a2430', { sun: 1.7 }), cam = cam3(30); ground(scene, '#c9dbe6', 20); look(cam, [0, 2.4, 7.2], [0, 1.15, 0]);
     const a = buildAvatarModel('#7a96b0'), b = buildAvatarModel('#e0703a'); a.position.x = -1.6; b.position.x = 1.6; scene.add(a, b);
@@ -249,7 +250,7 @@ DEMOS.doublure = {
         const fa = 1 - 0.92 * tn, fb = 1 - 0.3 * tn;
         const c = (v) => v > 0.55 ? '#8fe0ff' : v > 0.28 ? '#5aa8e8' : '#4a60d8';
         gauge(ctx, 14, H - 26, 120, 16, fa, c(fa)); gauge(ctx, W - 134, H - 26, 120, 16, fb, c(fb));
-        label(ctx, 'SANS', 74, H - 38, { size: 16 }); label(ctx, 'AVEC ×3', W - 74, H - 38, { size: 16, color: '#a9f0ff' });
+        label(ctx, t('pv.without'), 74, H - 38, { size: 16 }); label(ctx, t('pv.with'), W - 74, H - 38, { size: 16, color: '#a9f0ff' });
         emoji(ctx, '🥶', 24, 26, 32, 0.9); emoji(ctx, '🧥', W - 26, 26, 32, 0.95);
       },
     };
@@ -258,7 +259,7 @@ DEMOS.doublure = {
 
 // 6. Grand sac : 4 -> 8 emplacements (démo 2D)
 DEMOS.sac = {
-  cap: 'Plus de place : 4 emplacements deviennent 8.',
+  cap: t('pv.sac'),
   build() {
     const items = ['💎', '🔩', '🪙', '🪨', '🔮', '⚙️', '🪙', '💎'];
     return {
@@ -287,7 +288,7 @@ DEMOS.sac = {
 
 // 7. Convoyeur automatique : la loco à quai se remplit toute seule
 DEMOS.convoyeur = {
-  cap: 'À quai, le Moyeu remplit charbon et eau sans toi.',
+  cap: t('pv.convoyeur'),
   build() {
     const scene = mkScene('#2a1f15'), cam = cam3(22); ground(scene, '#34261a'); track(scene, 30);
     const loco = buildSteamLoco(); scene.add(loco); look(cam, [-24, 5.5, 0.4], [1.5, 3.3, 0.2]);
@@ -316,7 +317,7 @@ DEMOS.convoyeur = {
         const f = sm(seg(tn, 0.08, 0.88));
         gauge(ctx, 8, H - 60, 128, 22, f, '#9a9aa6', `CHARBON`);
         gauge(ctx, 8, H - 32, 128, 22, f, '#3a8ad8', `EAU`);
-        if (tn > 0.9) label(ctx, '✔ plein', W - 50, H - 28, { size: 20, color: '#a9f0a0' });
+        if (tn > 0.9) label(ctx, t('pv.full'), W - 50, H - 28, { size: 20, color: '#a9f0a0' });
       },
     };
   },
@@ -324,7 +325,7 @@ DEMOS.convoyeur = {
 
 // 8. Wagon-dortoir : chauffé, le passager se réchauffe
 DEMOS.dortoir = {
-  cap: 'Chauffé : tu te réchauffes, et tu réapparais ici.',
+  cap: t('pv.dortoir'),
   build() {
     const scene = mkScene('#18222e', { sun: 1.3, warm: 14 }), cam = cam3(29); ground(scene, '#c9dbe6', 24); track(scene, 30);
     const wag = buildWagonModel('dortoir'); scene.add(wag); look(cam, [-16, 5.5, -0.5], [-1.2, 2.2, -0.8]);
@@ -344,7 +345,7 @@ DEMOS.dortoir = {
       draw(ctx, tn) {
         const f = sm(seg(tn, 0.05, 0.8)), col = f > 0.7 ? '#ff9a3a' : f > 0.35 ? '#d8c85a' : '#5aa8e8';
         gauge(ctx, 8, H - 26, 130, 18, 0.12 + 0.88 * f, col, f > 0.5 ? 'CHAUD' : 'FROID');
-        if (tn > 0.84) label(ctx, '✦ réapparition', W - 66, 26, { size: 17, color: '#ffd890' });
+        if (tn > 0.84) label(ctx, t('pv.respawn'), W - 66, 26, { size: 17, color: '#ffd890' });
         else emoji(ctx, f > 0.5 ? '😌' : '🥶', W - 26, 26, 32, 0.95);
       },
     };

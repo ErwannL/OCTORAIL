@@ -1,9 +1,8 @@
+import { t } from '../i18n.js';
 // Réglages joueur (persistés localement)
 export const ACTIONS = [
-  ['forward', 'Avancer / régulateur +'], ['back', 'Reculer / régulateur −'], ['left', 'Gauche / aiguillage à gauche'], ['right', 'Droite / aiguillage à droite'],
-  ['jump', 'Sauter / frein'], ['run', 'Courir'], ['interact', 'Interagir / monter-descendre'], ['action', 'Pomper · pelleter · miner · fondre'],
-  ['whistle', 'Sifflet'], ['turn', 'Demi-tour du train (à l\'arrêt)'], ['map', 'Plan du réseau'], ['view', 'Vue 1re / 3e personne'], ['hints', 'Afficher / masquer les touches'], ['help', 'Aide (liste des commandes)'], ['pause', 'Menu'],
-];
+  'forward', 'back', 'left', 'right', 'jump', 'run', 'interact', 'action', 'whistle', 'turn', 'map', 'view', 'hints', 'help', 'pause',
+].map(a => [a, t('act.' + a)]);
 export const DEFAULT = {
   master: 0.8, music: 0.6, sfx: 0.9, ambience: 0.7,
   quality: 'auto', fov: 62, bloom: true, shadows: true, shake: true,
@@ -22,7 +21,7 @@ export function keyLabel(code) {
   if (!code) return '—';
   if (code.startsWith('Key')) return code.slice(3);
   if (code.startsWith('Digit')) return code.slice(5);
-  return ({ Space: 'Espace', ShiftLeft: 'Maj', ShiftRight: 'Maj D', Escape: 'Échap', ControlLeft: 'Ctrl', Tab: 'Tab', Enter: 'Entrée', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Mouse0: 'Clic G', Mouse2: 'Clic D' })[code] || code;
+  return ({ Space: t('key.Space'), ShiftLeft: t('key.ShiftLeft'), ShiftRight: t('key.ShiftRight'), Escape: t('key.Escape'), ControlLeft: 'Ctrl', Tab: 'Tab', Enter: t('key.Enter'), ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Mouse0: t('key.Mouse0'), Mouse2: t('key.Mouse2') })[code] || code;
 }
 // Touche(s) réellement assignée(s) à une action, pour l'affichage (HUD, prompts, aide)
 export function actionLabel(keys, act, all = false) {

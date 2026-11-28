@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Kit, G, mat, MAT, glow } from '../world/kit.js';
+import { t as tr } from '../i18n.js';
 
 const PI = Math.PI, H = PI / 2;
 const adder = (k) => (geo, m, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) => k.add(geo, m, { p, r, s });
@@ -43,9 +44,9 @@ function ticket() {
     x.fillStyle = '#e4cf9c'; for (let i = 0; i < 60; i++) x.fillRect(Math.random() * w, Math.random() * h, 3, 2);
     x.strokeStyle = '#8b1e1e'; x.lineWidth = 6; x.strokeRect(10, 10, w - 20, h - 20); x.lineWidth = 2; x.strokeRect(22, 22, w - 44, h - 44);
     x.fillStyle = '#6b1414'; x.textAlign = 'center'; x.font = 'bold 40px Georgia, serif'; x.fillText('OCTORAIL', w / 2, 66);
-    x.font = 'bold 54px Georgia, serif'; x.fillText('Billet N° 0000001', w / 2, 128);
-    x.fillStyle = '#3a2a1c'; x.font = 'italic 26px Georgia, serif'; x.fillText('Passager : [effacé]', w / 2, 170); x.fillText('Destination : TOUTES', w / 2, 204);
-    x.save(); x.translate(400, 100); x.rotate(-0.3); x.strokeStyle = 'rgba(30,70,140,.75)'; x.lineWidth = 4; x.beginPath(); x.arc(0, 0, 36, 0, PI * 2); x.stroke(); x.font = 'bold 18px Georgia'; x.fillStyle = 'rgba(30,70,140,.75)'; x.fillText('ÉTERNEL', 0, 6); x.restore();
+    x.font = 'bold 54px Georgia, serif'; x.fillText(tr('ticket.no'), w / 2, 128);
+    x.fillStyle = '#3a2a1c'; x.font = 'italic 26px Georgia, serif'; x.fillText(tr('ticket.pass'), w / 2, 170); x.fillText(tr('ticket.dest'), w / 2, 204);
+    x.save(); x.translate(400, 100); x.rotate(-0.3); x.strokeStyle = 'rgba(30,70,140,.75)'; x.lineWidth = 4; x.beginPath(); x.arc(0, 0, 36, 0, PI * 2); x.stroke(); x.font = 'bold 18px Georgia'; x.fillStyle = 'rgba(30,70,140,.75)'; x.fillText(tr('ticket.stamp'), 0, 6); x.restore();
     x.fillStyle = '#9a7a4a'; for (let i = 0; i < 12; i++) { x.beginPath(); x.arc(24 + i * 42, 6, 5, 0, PI * 2); x.fill(); }
   });
   const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, emissive: '#6a5a3a', emissiveMap: t, emissiveIntensity: 0.25 });

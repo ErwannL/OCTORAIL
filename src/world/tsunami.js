@@ -4,6 +4,7 @@ import { mulberry } from '../util/noise.js';
 import { COLLIDERS } from './colliders.js';
 import { textSprite } from './tracks.js';
 import { galleon, gearGeometry } from './decor.js';
+import { t as tl } from '../i18n.js';
 
 // LE TSUNAMI GELÉ — déferlante de glace de ~210 m de haut, sous laquelle la voie s'enfonce.
 // Modèle : feuille épaisse définie par deux surfaces (dessus H, dessous L) sur une grille (x le long de la voie, ζ en travers).
@@ -201,7 +202,7 @@ export function buildTsunami(scene, terrain, net, edge, frac = 0.42) {
       for (const sz of [-1, 1]) { k.add(G.box(3.4, 15, 4), stone, { p: [lx, y + 7, zc + sz * (RT + 2.0)] }); k.add(G.box(4.2, 1, 4.8), steel, { p: [lx, y + 14.8, zc + sz * (RT + 2.0)] }); k.add(G.box(0.6, 0.8, 0.5), lampW, { p: [lx + 1.8, y + 4.5, zc + sz * (RT + 0.2)] }); }
       k.add(G.box(3.4, 3.2, 2 * (RT + 3.6)), stone, { p: [lx, y + 13.4, zc] }); k.add(G.box(1.2, 0.9, 2 * (RT + 3.8)), steel, { p: [lx + 0.5, y + 15.4, zc] });
       for (let i = 0; i < 9; i++) k.add(G.cone(0.2, 1 + (i % 3) * 0.8, 5), rib, { p: [lx + 2, y + 11.6, zc - 8 + i * 2], r: [PI, 0, 0] });
-      const sgn = new THREE.Mesh(new THREE.PlaneGeometry(13, 3.2), new THREE.MeshBasicMaterial({ map: textSprite(['TUNNEL DU DÉFERLEMENT', 'ligne Gelure · prise dans la glace', 'vitesse limitée'], { w: 1024, h: 256, bg: '#10202c', fg: '#bfeaff', border: '#5ab0e0', font: 'bold 76px Georgia' }) }));
+      const sgn = new THREE.Mesh(new THREE.PlaneGeometry(13, 3.2), new THREE.MeshBasicMaterial({ map: textSprite([tl('sign.tunnel1'), tl('sign.tunnel2'), tl('sign.tunnel3')], { w: 1024, h: 256, bg: '#10202c', fg: '#bfeaff', border: '#5ab0e0', font: 'bold 76px Georgia' }) }));
       sgn.position.set(lx + 1.8, y + 19, zc); sgn.rotation.y = H; wave.add(sgn); }
     // 2e tunnel : mêmes nervures et deux portails de pierre aux bouts
     { let first = null, last = null;

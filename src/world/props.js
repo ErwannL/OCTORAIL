@@ -9,6 +9,7 @@ import { Kit, G, mat, MAT, glow } from './kit.js';
 import { COLLIDERS } from './colliders.js';
 import { buildTsunami } from './tsunami.js';
 import { heightSpread, overlapsSolid } from './placement.js';
+import { t } from '../i18n.js';
 
 const PI = Math.PI, H = Math.PI / 2;
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...o });
@@ -83,7 +84,7 @@ export function buildWestern(scene, terrain, net, interact) {
   town.updateMatrixWorld(true);
   const gl = (x, z) => { const v = town.localToWorld(new THREE.Vector3(x, 0, z)); return terrain.heightAt(v.x, v.z) - town.position.y; }; // hauteur du sol réel en repère ville
   const woods = ['#8b5a2b', '#a0683a', '#7a4a24', '#b07a48', '#6e4426'];
-  const names = ['SALOON', 'BANQUE', 'SHÉRIF', 'HÔTEL', 'FORGE', 'GARE', 'ÉPICERIE', 'BARBIER'];
+  const names = ['SALOON', 'BANQUE', 'SHÉRIF', 'HÔTEL', 'FORGE', 'GARE', 'ÉPICERIE', 'BARBIER'].map(n => t('wb.' + n));
   const kinds = ['saloon', 'bank', 'sheriff', 'hotel', 'forge', 'station', 'store', 'barber'];
   const pal = [['#8b5a2b', '#6e4426', '#7a2a2a'], ['#b8a888', '#8a7a62', '#2a4a7a'], ['#a0683a', '#7a4a24', '#3f6b5a'], ['#c9b48a', '#8a6a3a', '#7a2a2a'], ['#7a4a30', '#5a3a28', '#2a4a7a'], ['#3f6b5a', '#2a4a3e', '#9c1f1f'], ['#b07a48', '#8a5a30', '#3f6b5a'], ['#6f8aa0', '#4a6478', '#9c1f1f']];
   for (let k = 0; k < 8; k++) {
@@ -122,7 +123,7 @@ export function buildWestern(scene, terrain, net, interact) {
   for (const sd of [-1, 1]) { sk.add(G.box(0.12, 2.2, 0.12), dk, { p: [sd * 3.5, 1.1, -12] }); sk.add(G.box(1.0, 0.7, 0.06), mat('#efe2c4'), { p: [sd * 3.5, 1.8, -11.95] }); }
   town.add(sk.build());
   // Arche d'entrée monumentale
-  const archT = textSprite(['POUSSIÈRE-SUR-RAIL', 'pop. 4 cactus · 0 shérif'], { w: 1024, h: 256, bg: '#3a2412', fg: '#f3d9a0', border: '#d9a35a', font: 'bold 80px Georgia' });
+  const archT = textSprite([t('sign.town1'), t('sign.town2')], { w: 1024, h: 256, bg: '#3a2412', fg: '#f3d9a0', border: '#d9a35a', font: 'bold 80px Georgia' });
   const ak = new Kit(), AZ = -100; { const add0 = ak.add.bind(ak); ak.add = (geo, m, o = {}) => { const p = o.p || [0, 0, 0]; return add0(geo, m, { ...o, p: [p[0], p[1] + gl(Math.sign(p[0]) * 5.6, AZ), p[2]] }); }; }
   for (const x of [-5.6, 5.6]) { ak.add(G.rbox(1.3, 0.8, 1.3, 0.08), mat('#8a7a62', { roughness: 1 }), { p: [x, 0.4, AZ] }); ak.add(G.box(0.7, 9, 0.7), dk, { p: [x, 4.8, AZ] }); ak.add(G.box(0.95, 0.4, 0.95), brs, { p: [x, 9.4, AZ] }); ak.add(G.cone(0.5, 0.9, 4), brs, { p: [x, 10.1, AZ], r: [0, PI / 4, 0] });
     for (const sg of [-1, 1]) ak.add(G.box(0.18, 0.18, 2.6), dk, { p: [x, 7.4, AZ + sg * 0.0], r: [0, 0, 0] }); ak.add(G.box(0.18, 3.2, 0.18), dk, { p: [x * 0.82, 7.4, AZ + 1.0], r: [0, 0, x > 0 ? 0.6 : -0.6] }); }
@@ -147,14 +148,14 @@ export function buildWestern(scene, terrain, net, interact) {
   town.updateMatrixWorld(true);
   const pedY = terrain.heightAt(...(() => { const v = town.localToWorld(new THREE.Vector3(0, 0, PZ)); return [v.x, v.z]; })()) - town.position.y;
   const pedG = pk.build(); pedG.position.y = Math.max(0, pedY); town.add(pedG);
-  const pTex = textSprite(['ICI SE TENAIT', 'SHÉRIF-7', 'gardien de Poussière'], { bg: '#3a2412', fg: '#f3d9a0', border: '#d9a35a' });
+  const pTex = textSprite([t('sign.ped1'), 'SHÉRIF-7', t('sign.ped3')], { bg: '#3a2412', fg: '#f3d9a0', border: '#d9a35a' });
   const plaque = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.7), new THREE.MeshBasicMaterial({ map: pTex })); plaque.position.set(0, 1.6 + Math.max(0, pedY), PZ - 5.0); plaque.rotation.y = Math.PI; town.add(plaque);
   // Cactus-automates pianistes : cactus à bras articulés, laiton, yeux, piano droit avec clavier et tabouret
   const autoGeo = (() => { const k = new Kit(), cg = mat('#4f8a3a', { roughness: 0.8 }), rv = mat('#2a1a10', { roughness: 0.6 });
     const ribbed = (r, hh, seg = 5) => { const gg = new THREE.CylinderGeometry(r, r * 1.05, hh, seg * 2, 2); const p = gg.attributes.position; for (let i = 0; i < p.count; i++) { const an = Math.atan2(p.getZ(i), p.getX(i)); const f = 1 + 0.08 * Math.cos(an * seg); p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f); } gg.computeVertexNormals(); return gg; };
     k.add(ribbed(0.5, 3.0), cg, { p: [0, 1.7, 0] }); k.add(G.sph(0.52, 10, 4, 0, PI * 2, 0, H), cg, { p: [0, 3.2, 0] });
     // bras vers le clavier (+z)
-    for (const sx of [-1, 1]) { k.add(G.tube([[sx * 0.4, 2.2, 0.1], [sx * 0.8, 2.3, 0.4], [sx * 0.7, 1.7, 1.0], [sx * 0.55, 1.5, 1.3]], 0.17, 8, 6), cg); k.add(G.sph(0.2, 8, 6), brs, { p: [sx * 0.55, 1.5, 1.3] }); k.add(G.cyl(0.24, 0.24, 0.12, 10), brs, { p: [sx * 0.8, 2.3, 0.4], r: [0, 0, H] }); }
+    for (const sx of [-1, 1]) { k.add(G.tube([[sx * 0.4, 2.2, 0.1], [sx * 0.8, 2.3, 0.4], [sx * 0.7, 1.7, 1.0], [sx * 0.55, 1.4, 1.3]], 0.13, 8, 6), cg); k.add(G.sph(0.12, 8, 6), brs, { p: [sx * 0.55, 1.36, 1.3] }); /* mains posées SUR le clavier, sous le couvercle */ k.add(G.cyl(0.24, 0.24, 0.12, 10), brs, { p: [sx * 0.8, 2.3, 0.4], r: [0, 0, H] }); }
     // plaque de laiton + rivets + engrenage dorsal + antenne
     k.add(G.rbox(0.8, 0.7, 0.1, 0.04), brs, { p: [0, 2.3, 0.52] }); for (const dx of [-0.3, 0.3]) for (const dy of [-0.25, 0.25]) k.add(G.sph(0.04, 5, 4), irn, { p: [dx, 2.3 + dy, 0.58] });
     k.add(G.tor(0.35, 0.05, 5, 12), brs, { p: [0, 2.4, -0.55] }); for (let i = 0; i < 4; i++) k.add(G.box(0.05, 0.7, 0.05), brs, { p: [0, 2.4, -0.55], r: [0, 0, i * PI / 4] });
@@ -164,19 +165,23 @@ export function buildWestern(scene, terrain, net, interact) {
     // piano droit
     k.add(G.rbox(2.4, 1.5, 0.8, 0.05), rv, { p: [0, 0.8, 1.9] }); k.add(G.box(2.5, 0.08, 0.95), mat('#3a2412'), { p: [0, 1.58, 1.9] });
     k.add(G.box(2.2, 0.06, 0.4), mat('#f4f0e6'), { p: [0, 1.15, 1.35] }); for (let i = 0; i < 11; i++) k.add(G.box(0.06, 0.07, 0.24), rv, { p: [-0.95 + i * 0.19, 1.2, 1.28] });
-    k.add(G.box(1.5, 0.7, 0.04), mat('#efe2c4'), { p: [0, 1.55, 2.05], r: [-0.3, 0, 0] });
+    k.add(G.box(1.5, 0.7, 0.04), mat('#efe2c4'), { p: [0, 1.97, 2.05], r: [-0.3, 0, 0] }); // partition posée sur le couvercle (plus dans la caisse)
     for (const dx of [-1.0, 1.0]) k.add(G.cyl(0.05, 0.05, 1.5, 5), brs, { p: [dx, 0.8, 1.5]});
-    k.add(G.cyl(0.4, 0.4, 0.1, 10), mat('#7a2a2a'), { p: [0, 0.6, 0.65] }); k.add(G.cyl(0.05, 0.05, 0.5, 5), irn, { p: [0, 0.35, 0.65] });
     // note flottante
     return k.build(); })();
   const eyeM = glow('#ffe060', 3), autos = [];
+  // placés dans les ruelles ENTRE les bâtiments (avant : sous les auvents, la tête traversait le toit du trottoir)
+  const blds = town.children.filter(c => c.userData.bw);
+  const alley = (side, r) => { const A = blds.find(b => Math.sign(b.position.x) === side && Math.abs(b.position.z - (-26 - r * 14)) < 1), B = blds.find(b => Math.sign(b.position.x) === side && Math.abs(b.position.z - (-40 - r * 14)) < 1); return ((A.position.z - A.userData.bw / 2) + (B.position.z + B.userData.bw / 2)) / 2; };
+  const spots = [[-1, 0], [1, 1], [-1, 2], [1, 0]];
   for (let k = 0; k < 4; k++) {
+    const [sd, r] = spots[k], ax = sd * 10.5, az = alley(sd, r);
+    const base = new THREE.Group(); base.position.set(ax, gl(ax, az), az); base.rotation.y = -sd * PI / 2; town.add(base); // le piano regarde la rue
     const a = new THREE.Group();
     a.add(autoGeo.clone());
     for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), eyeM); e.position.set(sx * 0.2, 2.9, 0.48); a.add(e); const r = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.025, 5, 12), MAT.brass()); r.position.set(sx * 0.2, 2.9, 0.48); a.add(r); }
-    a.position.set((k % 2 ? 9 : -9), gl(k % 2 ? 9 : -9, -40 - k * 9), -40 - k * 9); a.rotation.y = k % 2 ? -0.6 : 0.6;
     a.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    town.add(a); autos.push(a);
+    base.add(a); autos.push(a); // main.js anime a.position.y / a.rotation.z : relatif au socle
   }
   scene.add(town);
   town.updateMatrixWorld(true);
@@ -194,7 +199,7 @@ export function buildWestern(scene, terrain, net, interact) {
   { const v = town.localToWorld(new THREE.Vector3(-7.8, 0, -70)); COLLIDERS.circle(v.x, v.z, 1.4, terrain.heightAt(v.x, v.z) + 1.9); }
   for (const x of [-5.6, 5.6]) { const v = town.localToWorld(new THREE.Vector3(x, 0, -100)); COLLIDERS.circle(v.x, v.z, 0.5); }
   const pedWorld = town.localToWorld(new THREE.Vector3(0, 1.2 + Math.max(0, pedY), 18));
-  interact.add({ id: 'pedestal', pos: pedWorld, r: 7, label: 'Piédestal du gardien' });
+  interact.add({ id: 'pedestal', pos: pedWorld, r: 7, label: t('it.pedestal') });
   return { town, autos, pedestal: pedWorld };
 }
 
@@ -216,6 +221,6 @@ export function buildGelure(scene, terrain, net, interact) {
   const tang = new THREE.Vector3().subVectors(tEnd, tPrev).normalize();
   const side = new THREE.Vector3(-tang.z, 0, tang.x);
   const bpos = tEnd.clone().addScaledVector(side, 9); bpos.y = terrain.heightAt(bpos.x, bpos.z);
-  interact.add({ id: 'iceblock', pos: bpos.clone(), r: 6, label: 'Un robot figé dans la glace…' });
+  interact.add({ id: 'iceblock', pos: bpos.clone(), r: 6, label: t('it.iceblock') });
   return { wave, iceBlockPos: bpos };
 }

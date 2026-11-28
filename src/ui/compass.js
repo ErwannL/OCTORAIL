@@ -1,5 +1,6 @@
 // Boussole d'expédition. Fiable au Moyeu ; dans les mondes, des phénomènes la perturbent… parfois.
 import { BIOMES } from '../world/biomes.js';
+import { t } from '../i18n.js';
 
 const CARD = [['E', 0], ['NE', 45], ['N', 90], ['NO', 135], ['O', 180], ['SO', 225], ['S', 270], ['SE', 315]];
 // Phénomènes possibles par monde (index biome) : [type, poids]
@@ -9,22 +10,23 @@ const PHENOMENA = {
   0: [['magnetique', 2]], 1: [['parasite', 3]], 2: [['magnetique', 2], ['brume', 2]], 3: [['temporel', 3]], 6: [['brume', 2]], 7: [['brume', 3], ['magnetique', 1]],
 };
 export const PHENO_INFO = {
-  tempete: { label: 'Tempête de sable', msg: 'Une tempête de sable se lève… la boussole disparaît dans la poussière.', fog: 2.6, weather: 1, kind: 'dust' },
-  mirage: { label: 'Mirage', msg: 'La chaleur fait trembler l\'air. La boussole voit des choses qui n\'existent pas.' },
-  magnetique: { label: 'Champ magnétique', msg: 'Champ magnétique ! L\'aiguille s\'affole.' },
-  blizzard: { label: 'Blizzard', msg: 'Blizzard ! On n\'y voit plus rien, la boussole est couverte de neige.', fog: 3, weather: 1, kind: 'snow' },
-  aurore: { label: 'Aurore magnétique', msg: 'Une aurore illumine le ciel… et retourne la boussole.' },
-  givre: { label: 'Givre', msg: 'Le cadran gèle. L\'aiguille se fige.' },
-  parasite: { label: 'Parasites', msg: 'Interférences néon.' }, brume: { label: 'Brume', msg: 'Brume épaisse.', fog: 2.2 }, temporel: { label: 'Faille temporelle', msg: 'La boussole indique où tu étais il y a 30 secondes.' },
+  tempete: { fog: 2.6, weather: 1, kind: 'dust' },
+  mirage: {},
+  magnetique: {},
+  blizzard: { fog: 3, weather: 1, kind: 'snow' },
+  aurore: {},
+  givre: {},
+  parasite: {}, brume: { fog: 2.2 }, temporel: {},
 };
+for (const k in PHENO_INFO) Object.assign(PHENO_INFO[k], { label: t('pheno.' + k + '.label'), msg: t('pheno.' + k + '.msg') });
 
 export class Compass {
   constructor(el) {
     this.el = el; this.strip = el.querySelector('.cp-strip'); this.status = el.querySelector('.cp-status');
     this.items = new Map();
-    for (const [l, a] of CARD) this.item('c' + l, `<b>${l}</b>`, 'card');
+    for (const [l, a] of CARD) this.item('c' + l, `<b>${t('cp.' + l)}</b>`, 'card');
     BIOMES.forEach((b, i) => this.item('w' + i, `<span style="color:${b.skyBot}">${b.name}</span>`, 'world'));
-    this.item('hub', '⌂ Moyeu', 'hub'); this.item('obj', '◆', 'obj');
+    this.item('hub', t('cp.hub'), 'hub'); this.item('obj', '◆', 'obj');
     for (let t = 0; t < 360; t += 15) if (t % 45) this.item('t' + t, '|', 'tick');
     this.event = null; this.nextRoll = 25; this.spin = 0; this.frozenYaw = 0; this.hist = [];
   }
@@ -86,7 +88,7 @@ export class Compass {
     for (let t = 0; t < 360; t += 15) if (t % 45) place('t' + t, t);
     BIOMES.forEach((b, i) => place('w' + i, i * 45 + (mirage ? (Math.sin(this.event.dur * 3 + i) * 40) : 0)));
     place('hub', Compass.bearing(src, { x: 0, z: 0 }) + (mirage ? 90 : 0));
-    const dHub = Math.hypot(src.x, src.z); this.items.get('hub').innerHTML = `⌂ Moyeu <small>${dHub > 80 ? Math.round(dHub) + ' m' : ''}</small>`;
+    const dHub = Math.hypot(src.x, src.z); this.items.get('hub').innerHTML = `${t('cp.hub')} <small>${dHub > 80 ? Math.round(dHub) + ' m' : ''}</small>`;
     if (objective) { this.items.get('obj').innerHTML = `◆ <small>${Math.round(Math.hypot(objective.x - src.x, objective.z - src.z))} m</small>`; place('obj', Compass.bearing(src, objective)); } else this.items.get('obj').style.display = 'none';
     // amis
     const seen = new Set();

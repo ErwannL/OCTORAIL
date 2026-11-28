@@ -1,3 +1,5 @@
+import { t } from '../i18n.js';
+const yn = v => t(v ? 'diag.yes' : 'diag.no');
 // Panneau de diagnostic (F3) : d'où vient le lag ? PC (GPU/CPU), navigateur (accélération matérielle), ou le jeu.
 // Tout reste dans le navigateur : rien n'est envoyé nulle part. Bouton « Copier le rapport » pour le partager.
 export function gpuInfo(renderer) {
@@ -28,14 +30,14 @@ export function createDiag(renderer, extra) {
     // verdict lisible : qu'est-ce qui limite ?
     verdict(s, x) {
       const v = [];
-      if (G.software && /basic render/i.test(G.gpu)) v.push('⛔ Windows n\'a PAS de vrai pilote graphique (« Microsoft Basic Render Driver ») : tout est dessiné par le processeur. Ce n\'est ni le jeu ni le navigateur. Vérifie Gestionnaire de périphériques > Cartes graphiques et installe le pilote Intel/AMD/NVIDIA (sur un PC de travail : demande à l\'informatique). En bureau à distance ou machine virtuelle, il n\'y a pas de carte graphique du tout.');
-      else if (G.software) v.push('⛔ Le navigateur dessine SANS carte graphique (rendu logiciel « ' + G.gpu + ' »). Active « Utiliser l\'accélération matérielle » (chrome://settings/system ou edge://settings/system), puis redémarre le navigateur ; si ça ne change rien, c\'est le pilote graphique.');
-      else if (G.integrated) v.push('ℹ️ Carte graphique intégrée (' + G.gpu + ') : prévois Basse/Auto et une fenêtre plus petite.');
-      if (s.fps < 30 && s.render > s.avg * 0.6) v.push('🎮 Le temps passe dans le RENDU (GPU) : baisse la qualité, réduis la fenêtre, coupe ombres/bloom.');
-      else if (s.fps < 30) v.push('🧠 Le temps passe dans les CALCULS (processeur/JavaScript) plutôt que dans le dessin : ferme les autres onglets/applis.');
-      if (s.worst > 200) v.push('⚠️ Grosses saccades ponctuelles (' + s.worst.toFixed(0) + ' ms) : antivirus, mémoire pleine ou onglet en arrière-plan.');
-      if (x.pr * x.w * x.h > 3.5e6 && s.fps < 45) v.push('🖥️ Résolution de rendu élevée (' + Math.round(x.w * x.pr) + '×' + Math.round(x.h * x.pr) + ') : la qualité Auto la baisse d\'elle-même.');
-      if (!v.length) v.push('✅ Rien d\'anormal détecté.');
+      if (G.software && /basic render/i.test(G.gpu)) v.push(t('diag.basic'));
+      else if (G.software) v.push(t('diag.software', { gpu: G.gpu }));
+      else if (G.integrated) v.push(t('diag.integrated', { gpu: G.gpu }));
+      if (s.fps < 30 && s.render > s.avg * 0.6) v.push(t('diag.gpuBound'));
+      else if (s.fps < 30) v.push(t('diag.cpuBound'));
+      if (s.worst > 200) v.push(t('diag.stutter', { ms: s.worst.toFixed(0) }));
+      if (x.pr * x.w * x.h > 3.5e6 && s.fps < 45) v.push(t('diag.hires', { w: Math.round(x.w * x.pr), h: Math.round(x.h * x.pr) }));
+      if (!v.length) v.push(t('diag.ok'));
       return v;
     },
     report() {
@@ -43,14 +45,14 @@ export function createDiag(renderer, extra) {
       const ua = navigator.userAgent, br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '?';
       const lines = [
         `OCTORAIL — diagnostic (${new Date().toLocaleString()})`,
-        `FPS ${s.fps.toFixed(0)}  ·  image moy ${s.avg.toFixed(1)} ms  ·  p95 ${s.p95.toFixed(1)} ms  ·  pire ${s.worst.toFixed(0)} ms`,
-        `Rendu (envoi GPU) ${s.render.toFixed(1)} ms/image  ·  ${s.calls} appels de dessin  ·  ${(s.tris / 1e6).toFixed(2)} M triangles`,
-        `Mémoire GPU : ${s.geos} géométries, ${s.texs} textures  ·  tâches longues JS : ${s.longTasks}`,
-        `Qualité : ${x.quality}  ·  rendu ${Math.round(x.w * x.pr)}×${Math.round(x.h * x.pr)} (échelle ${x.pr.toFixed(2)})  ·  fenêtre ${x.w}×${x.h} (écran x${devicePixelRatio})`,
-        `Ombres ${x.shadows ? 'oui' : 'non'}  ·  bloom ${x.bloom ? 'oui' : 'non'}  ·  post ${x.post ? 'oui' : 'non'}`,
-        `GPU : ${G.gpu}  (${G.vendor})  ·  WebGL2 ${G.webgl2 ? 'oui' : 'non'}`,
-        `Navigateur : ${br}  ·  ${navigator.platform || ''}  ·  ${navigator.hardwareConcurrency || '?'} cœurs  ·  ${navigator.deviceMemory ? navigator.deviceMemory + ' Go RAM' : 'RAM ?'}`,
-        `Joueurs ${x.players}  ·  position ${x.pos}`,
+        t('diag.l1', { fps: s.fps.toFixed(0), avg: s.avg.toFixed(1), p95: s.p95.toFixed(1), worst: s.worst.toFixed(0) }),
+        t('diag.l2', { r: s.render.toFixed(1), calls: s.calls, tris: (s.tris / 1e6).toFixed(2) }),
+        t('diag.l3', { geos: s.geos, texs: s.texs, lt: s.longTasks }),
+        t('diag.l4', { q: x.quality, rw: Math.round(x.w * x.pr), rh: Math.round(x.h * x.pr), pr: x.pr.toFixed(2), w: x.w, h: x.h, dpr: devicePixelRatio }),
+        t('diag.l5', { sh: yn(x.shadows), bl: yn(x.bloom), po: yn(x.post) }),
+        t('diag.l6', { gpu: G.gpu, vendor: G.vendor, gl2: yn(G.webgl2) }),
+        t('diag.l7', { br, plat: navigator.platform || '', cores: navigator.hardwareConcurrency || '?', ram: navigator.deviceMemory ? t('diag.ram', { n: navigator.deviceMemory }) : 'RAM ?' }),
+        t('diag.l8', { players: x.players, pos: x.pos }),
         '', ...api.verdict(s, x),
       ];
       return lines.join('\n');
@@ -60,10 +62,10 @@ export function createDiag(renderer, extra) {
     refresh() {
       if (!api.open) return;
       el.innerHTML = ''; const pre = document.createElement('div'); pre.textContent = api.report(); el.appendChild(pre);
-      const b = document.createElement('button'); b.textContent = '📋 Copier le rapport'; b.style.cssText = 'margin-top:8px;cursor:pointer';
-      b.onclick = () => { navigator.clipboard?.writeText(api.report()).then(() => { b.textContent = '✔ Copié — colle-le à Claude'; }, () => { b.textContent = 'Copie impossible : sélectionne le texte'; }); };
+      const b = document.createElement('button'); b.textContent = t('diag.copy'); b.style.cssText = 'margin-top:8px;cursor:pointer';
+      b.onclick = () => { navigator.clipboard?.writeText(api.report()).then(() => { b.textContent = t('diag.copied'); }, () => { b.textContent = t('diag.copyFail'); }); };
       el.appendChild(b);
-      const h = document.createElement('div'); h.style.opacity = '.6'; h.textContent = 'F3 pour fermer · rien n\'est envoyé sur Internet'; el.appendChild(h);
+      const h = document.createElement('div'); h.style.opacity = '.6'; h.textContent = t('diag.foot'); el.appendChild(h);
     },
   };
   return api;

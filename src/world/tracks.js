@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { COLLIDERS } from './colliders.js';
 import { Kit, G, mat, MAT, glow } from './kit.js';
 import { mulberry } from '../util/noise.js';
+import { t } from '../i18n.js';
 
 const GAUGE = 0.75, PI = Math.PI, H = PI / 2;
 
@@ -141,7 +142,7 @@ export function buildTracks(scene, net) {
       const mid = e.pts[(a0 + a1) >> 1], ck = Math.floor(mid.x / TCELL) + ',' + Math.floor(mid.z / TCELL);
       let cb = cells.get(ck); if (!cb) cells.set(ck, cb = { rails: [], ball: [], mats: [], cols: [] });
       cb.rails.push(extrude(e.pts, e.tan, a0, a1, -GAUGE, RAIL, 0.12), extrude(e.pts, e.tan, a0, a1, GAUGE, RAIL, 0.12));
-      cb.ball.push(extrude(e.pts, e.tan, a0, a1, 0, BALLAST, -lift * 0.5));
+      cb.ball.push(extrude(e.pts, e.tan, a0, a1, 0, BALLAST, -(prio(e) * 0.02 + (e.id % 4) * 0.01))); // talus superposés (aiguillages) : décalés de ≥ 1 cm, jamais coplanaires (plus de scintillement)
       // traverses : 2 par échantillon, couleurs / longueurs / angles variés
       const cnt = (a1 - a0) * 2, mats = [], cols = [];
       for (let k = a0; k < a1; k++) {
@@ -215,12 +216,14 @@ function chevronTexture(color) {
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 4;
   return tex;
 }
+// hauteur du ruban de guidage : AU-DESSUS des traverses (dessus max ≈ 0,17 m avec gîte + jitter) et sous le champignon du rail (0,29 m)
+const RIB_Y = 0.215;
 function ribbonGeometry(e, node, len = 32, w = 1.05) {
   const n = Math.min(e.pts.length - 1, Math.floor(len / e.step)), pos = [], uv = [], idx = [];
   for (let i = 0; i <= n; i++) {
     const k = e.a === node ? i : e.pts.length - 1 - i, p = e.pts[k], t = e.tan[k];
     const nx = -t.z, nz = t.x, v = i * e.step / 3.2;
-    pos.push(p.x - nx * w / 2, p.y + 0.17, p.z - nz * w / 2, p.x + nx * w / 2, p.y + 0.17, p.z + nz * w / 2);
+    pos.push(p.x - nx * w / 2, p.y + RIB_Y, p.z - nz * w / 2, p.x + nx * w / 2, p.y + RIB_Y, p.z + nz * w / 2);
     uv.push(0, v, 1, v);
     if (i > 0) { const o = (i - 1) * 2; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
   }
@@ -301,7 +304,7 @@ export function buildSignals(scene, net, BIOMES) {
       k.add(G.box(6.5, 0.22, 0.3), wood, { p: [0, 1.9, 0.85] }); k.add(G.box(6.5, 0.22, 0.3), wood, { p: [0, 5.6, 0.85] });
       k.add(G.box(6.0, 0.12, 0.12), accent, { p: [0, 5.76, 0.82] });
       stop.add(k.build());
-      const tex = textSprite([b.name.toUpperCase(), 'VOIE FERMÉE', 'Monde non rallumé'], { bg: '#1a1a22', fg: b.skyBot, border: b.skyTop });
+      const tex = textSprite([b.name.toUpperCase(), t('sign.closed1'), t('sign.closed2')], { bg: '#1a1a22', fg: b.skyBot, border: b.skyTop });
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
       sign.position.set(0, 3.9, 0.7); sign.rotation.y = PI; stop.add(sign); // texte tourné vers le train qui arrive
       stop.position.copy(end); stop.rotation.y = ang; g.add(stop);
@@ -315,8 +318,8 @@ export function buildSignals(scene, net, BIOMES) {
 
   // --- guidage : à l'approche d'un aiguillage, la voie choisie s'allume en vert (chevrons animés), les autres en rouge ; lampes de signal cohérentes
   const texG = chevronTexture('#3dff7a'), texR = chevronTexture('#ff4a3a');
-  const matG = new THREE.MeshBasicMaterial({ map: texG, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, opacity: 0.95 });
-  const matR = new THREE.MeshBasicMaterial({ map: texR, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, opacity: 0.55 });
+  const matG = new THREE.MeshBasicMaterial({ map: texG, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, opacity: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const matR = new THREE.MeshBasicMaterial({ map: texR, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const ribbons = new Map(), shown = new Set();
   // balise : grande flèche flottante dans le sens de la voie + colonne de lumière, visibles de loin
   const arrowGeo = new THREE.ConeGeometry(0.9, 2.4, 4); arrowGeo.rotateX(H); // pointe vers +z
@@ -324,6 +327,13 @@ export function buildSignals(scene, net, BIOMES) {
   const aG = new THREE.MeshBasicMaterial({ color: '#3dff7a', toneMapped: false, transparent: true, opacity: 0.95 });
   const aR = new THREE.MeshBasicMaterial({ color: '#ff4a3a', toneMapped: false, transparent: true, opacity: 0.55 });
   const bG = new THREE.MeshBasicMaterial({ color: '#3dff7a', toneMapped: false, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const splits = new Map();
+  const splitIdx = (nodeId, eid, cid) => { // 1er échantillon où l'axe de eid s'écarte de plus d'une largeur de ruban de celui de cid
+    const key = nodeId + ':' + eid + ':' + cid; if (splits.has(key)) return splits.get(key);
+    const e = net.edges[eid], c = net.edges[cid], n = Math.min(e.pts.length, c.pts.length);
+    let i = 0; for (; i < n; i++) { const p = e.pts[e.a === nodeId ? i : e.pts.length - 1 - i], q = c.pts[c.a === nodeId ? i : c.pts.length - 1 - i]; if (Math.hypot(p.x - q.x, p.z - q.z) > 1.15) break; }
+    splits.set(key, i); return i;
+  };
   const ribbon = (nodeId, edgeId) => {
     const key = nodeId + ':' + edgeId;
     if (!ribbons.has(key)) {
@@ -355,6 +365,8 @@ export function buildSignals(scene, net, BIOMES) {
     if (near) for (const ex of ap.exits) {
       const m = ribbon(ap.node, ex.edge), chosen = ex === ap.chosen;
       m.material = chosen ? matG : matR; m.position.y = chosen ? 0.02 : 0; m.visible = true; shown.add(m);
+      // tronc commun de l'aiguillage : le ruban rouge ne commence qu'une fois séparé du vert (avant : rouge et vert superposés = chevrons mélangés qui scintillent)
+      m.geometry.setDrawRange(chosen ? 0 : splitIdx(ap.node, ex.edge, ap.chosen.edge) * 6, Infinity);
       const ar = m.userData.arrow, bm = m.userData.beam;
       ar.material = chosen ? aG : aR; ar.position.y = m.userData.baseY + Math.sin(time * 3.2) * 0.25; ar.scale.setScalar(chosen ? 1.15 + Math.sin(time * 6) * 0.08 : 0.8);
       bm.visible = chosen;

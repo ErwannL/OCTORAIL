@@ -7,6 +7,7 @@ import { textSprite } from './tracks.js';
 import { TSUNAMI_ZONE } from './tsunami.js';
 import { rockShapeGeometry } from './flora.js';
 import { goodSpot, flatEnough, overlapsSolid } from './placement.js';
+import { t } from '../i18n.js';
 
 const PI = Math.PI, H = PI / 2;
 
@@ -72,6 +73,7 @@ function sceneAnim(scene, fn) {
 }
 
 // ------------------------------------------------------------------ Poteaux télégraphiques + fils le long des voies (sensation de vitesse !)
+const WIRE_PINS = [[-1.0, 7.28], [-0.4, 7.28], [0.4, 7.28], [1.0, 7.28], [-0.6, 6.6], [0.6, 6.6]]; // (x, y) des sommets d'isolateurs, repère poteau
 export function buildTrackside(scene, net, terrain) {
   const wood = mat('#5a3a20', { roughness: 0.9 }), glass = mat('#7fd0e8', { roughness: 0.1, metalness: 0.2 }), ceramic = mat('#cfc6b4', { roughness: 0.4 }), stoneM = mat('#7a766e', { flatShading: true }), tag = mat('#d9d2c0', { roughness: 0.6 }), strap = mat('#2a2a2c', { metalness: 0.6, roughness: 0.5 });
   const pk = new Kit();
@@ -81,8 +83,10 @@ export function buildTrackside(scene, net, terrain) {
   for (const sx of [-1, 1]) { beam(pk, wood, [sx * 0.15, 6.4, 0.0], [sx * 0.8, 6.9, 0.0], 0.07, 0.07); }
   for (let i = 0; i < 6; i++) pk.add(G.box(0.34, 0.05, 0.05), wood, { p: [i % 2 ? 0.12 : -0.12, 1.8 + i * 0.5, 0.12], r: [0, i % 2 ? 0.2 : -0.2, 0] });
   pk.add(G.box(0.2, 0.26, 0.03), tag, { p: [0, 3.2, 0.17] }); pk.add(G.box(0.3, 0.04, 0.2), strap, { p: [0, 3.2, 0] });
-  for (const x of [-1.0, -0.4, 0.4, 1.0]) { pk.add(G.cyl(0.05, 0.075, 0.22, 7), glass, { p: [x, 7.12, 0] }); pk.add(G.cyl(0.095, 0.095, 0.05, 7), ceramic, { p: [x, 7.03, 0] }); }
-  for (const x of [-0.6, 0.6]) { pk.add(G.cyl(0.05, 0.075, 0.2, 7), glass, { p: [x, 6.47, 0] }); pk.add(G.cyl(0.09, 0.09, 0.05, 7), ceramic, { p: [x, 6.38, 0] }); }
+  // isolateurs : broche de fer plantée dans la traverse, collerette céramique posée SUR la traverse, cloche de verre au-dessus (WIRE_PINS = sommets)
+  const pin = mat('#3a3a3c', { metalness: 0.6, roughness: 0.5 });
+  for (const x of [-1.0, -0.4, 0.4, 1.0]) { pk.add(G.cyl(0.02, 0.02, 0.14, 5), pin, { p: [x, 7.08, 0] }); pk.add(G.cyl(0.085, 0.095, 0.05, 7), ceramic, { p: [x, 7.055, 0] }); pk.add(G.cyl(0.045, 0.075, 0.2, 7), glass, { p: [x, 7.18, 0] }); }
+  for (const x of [-0.6, 0.6]) { pk.add(G.cyl(0.02, 0.02, 0.14, 5), pin, { p: [x, 6.42, 0] }); pk.add(G.cyl(0.08, 0.09, 0.05, 7), ceramic, { p: [x, 6.395, 0] }); pk.add(G.cyl(0.045, 0.07, 0.18, 7), glass, { p: [x, 6.51, 0] }); }
   const ik = new Kit(), snowM = mat('#f4fbff', { roughness: 0.7 }), iceM = mat('#cfefff', { roughness: 0.2, emissive: '#5ab0e0', emissiveIntensity: 0.2 });
   ik.add(G.box(2.4, 0.22, 0.34), snowM, { p: [0, 7.1, 0] }); ik.add(G.box(1.6, 0.18, 0.3), snowM, { p: [0, 6.4, 0] }); ik.add(G.cone(0.5, 0.9, 6), snowM, { p: [0, 0.35, 0], s: [1, 0.6, 1] });
   for (const x of [-1.05, -0.7, -0.2, 0.3, 0.7, 1.05]) ik.add(G.cone(0.05 + Math.abs(x % 0.1), 0.35 + Math.abs(x) * 0.35, 5), iceM, { p: [x, 6.7, 0.05], r: [PI, 0, 0] });
@@ -107,16 +111,17 @@ export function buildTrackside(scene, net, terrain) {
       const ang = Math.atan2(b.x - a.x, b.z - a.z) + H;
       const sec = sectorIndex(x, z);
       posts.push({ x, y, z, ang, ice: sec === 5, lean: ((x * 7.13 + z * 3.7) % 1) * 0.04 - 0.02 }); COLLIDERS.circle(x, z, 0.22, 99, -99, false);
-      const top = new THREE.Vector3(x, y + 7.12, z);
+      // points d'attache = SOMMET de chaque isolateur, calculés avec la vraie transformation du poteau (cap + inclinaison)
+      const pm = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), posts[posts.length - 1].lean)), new THREE.Vector3(1, 1, 1));
+      const tops = WIRE_PINS.map(([px, py]) => new THREE.Vector3(px, py, 0).applyMatrix4(pm));
       if (prev) {
-        for (const off of [-1.0, -0.4, 0.4, 1.0]) {
-          const A = prev.top.clone().add(new THREE.Vector3(Math.cos(prev.ang) * off, 0, -Math.sin(prev.ang) * off));
-          const B = top.clone().add(new THREE.Vector3(Math.cos(ang) * off, 0, -Math.sin(ang) * off));
+        tops.forEach((B, n) => {
+          const A = prev.tops[n], sag = Math.min(1.0, A.distanceTo(B) * 0.03);
           let last = A;
-          for (let s = 1; s <= 5; s++) { const t = s / 5; const q = A.clone().lerp(B, t); q.y -= Math.sin(t * PI) * 1.0; wires.push(last.x, last.y, last.z, q.x, q.y, q.z); last = q; }
-        }
+          for (let s = 1; s <= 8; s++) { const t = s / 8; const q = A.clone().lerp(B, t); q.y -= 4 * t * (1 - t) * sag; wires.push(last.x, last.y, last.z, q.x, q.y, q.z); last = q; }
+        });
       }
-      prev = { top, ang };
+      prev = { tops };
     }
   }
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), yAx = new THREE.Vector3(0, 1, 0);
@@ -272,7 +277,7 @@ export function buildWesternDecor(scene, terrain, net) {
   scene.add(fk.build({ shadow: false }));
   // Panneaux indicateurs de ranch (rapport à la ville)
   for (let i = 0; i < 4; i++) { const s = spot(7, 10, 1.4, 0.6); if (!s) continue; const g2 = new THREE.Group(), kk = new Kit(); kk.add(G.box(0.2, 3, 0.2), wood, { p: [0, 1.5, 0] }); kk.add(G.box(1.8, 0.45, 0.08), plank, { p: [0.5, 2.6, 0.12], r: [0, 0, 0.05] }); kk.add(G.cone(0.34, 0.5, 3), plank, { p: [1.65, 2.62, 0.12], r: [0, 0, -H] }); kk.add(G.box(1.5, 0.4, 0.08), plank, { p: [-0.4, 2.0, -0.12], r: [0, 0, -0.04] });
-    g2.add(kk.build()); const tx = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.36), new THREE.MeshBasicMaterial({ map: textSprite(['POUSSIÈRE →', '', ''], { w: 256, h: 64, bg: '#8a6a46', fg: '#2a1a0c', border: '#5a3a20', font: 'bold 34px Georgia' }) })); tx.position.set(0.5, 2.6, 0.17); tx.rotation.z = 0.05; g2.add(tx);
+    g2.add(kk.build()); const tx = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.36), new THREE.MeshBasicMaterial({ map: textSprite([t('sign.arrow'), '', ''], { w: 256, h: 64, bg: '#8a6a46', fg: '#2a1a0c', border: '#5a3a20', font: 'bold 34px Georgia' }) })); tx.position.set(0.5, 2.6, 0.17); tx.rotation.z = 0.05; g2.add(tx);
     g2.position.set(s.x, s.y, s.z); g2.rotation.y = s.ang + (rnd() < 0.5 ? 0 : PI) + H; scene.add(g2); }
   // Rochers sculptés
   const rocks = [rockGeometry(1), rockGeometry(2), rockGeometry(3)];

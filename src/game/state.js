@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // Progression partagée (sauvegarde locale + synchro salon)
 export const SHOP = [
   { id: 'vapeur', icon: '🚂', name: 'Locomotive à vapeur « Vieille-Bouilloire »', desc: '26 m/s. Il faut la nourrir : charbon + eau. Fini de pomper !', price: 120 },
@@ -19,6 +20,7 @@ export const SHOP = [
   { id: 'stabilisateur', icon: '⏳', name: 'Stabilisateur temporel', desc: 'Fige une bulle de temps normal autour de toi (Chronocline).', price: 130, needs: 'vapeur' },
   { id: 'secateur', icon: '✂️', name: 'Sécateur des Bâtisseurs', desc: 'Coupe le lierre millénaire.', price: 30 },
 ];
+for (const it of SHOP) { it.name = t('shopi.' + it.id + '.name'); it.desc = t('shopi.' + it.id + '.desc'); }
 
 export const STAGES = [
   { id: 'wake', text: 'Écoute OCTAVE, l\'intelligence du Moyeu.' },
@@ -31,6 +33,7 @@ export const STAGES = [
   { id: 'carry', text: 'Ramène <b>SHÉRIF-7</b> chez lui : le piédestal de <b>Poussière-sur-Rail</b>, au bout de la voie Ouest.' },
   { id: 'done', text: '1 gardien sur 8 est rentré. Explore, collectionne les <b>trouvailles</b> et récolte la <b>glace-mémoire</b>.<small>Les sept autres gardiens de l\'Octuor sont égarés dans les mauvais mondes. Le Comptoir vend leurs outils.</small>' },
 ];
+for (const st of STAGES) st.text = t('stage.' + st.id);
 
 const KEY = 'octorail-save-v1';
 export function defaultState() {

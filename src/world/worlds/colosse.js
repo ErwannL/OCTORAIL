@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Kit, G, mat, MAT, glow } from '../kit.js';
 import { mulberry } from '../../util/noise.js';
 import { WORLD_LORE } from '../../data/lore.js';
+import { t } from '../../i18n.js';
 
 const PI = Math.PI, H = PI / 2;
 const LORE = WORLD_LORE.find(w => w.id === 'colosse');
@@ -236,7 +237,7 @@ export function buildWorld(scene, terrain, net, ctx) {
       if (sneezeT <= 0) { sneezeT = 70 + Math.random() * 50; swingV += 1.6;
         if (dCam < 600) { ring(Math.max(0.15, 1 - dCam / 600)); lastRing = time;
           for (const d of domes) if (Math.hypot(camPos.x - d.x, camPos.z - d.z) < 500) for (let k = 0; k < 6; k++) ctx.smoke?.emit(v3.set(d.x + (Math.random() - 0.5) * d.R, d.top.y, d.z + (Math.random() - 0.5) * d.R), new THREE.Vector3((Math.random() - 0.5) * 4, 4 + Math.random() * 4, (Math.random() - 0.5) * 4), { life: 3, size: 4, color: '#c9b98a', alpha: 0.45 });
-          const pp = ctx.player?.pos; if (pp && Math.hypot(pp.x - L.x, pp.z - L.z) < 450) ctx.ui?.toast('Le Colosse se gratte… <b>la Cloche de l’Échine</b> sonne toute seule !'); } }
+          const pp = ctx.player?.pos; if (pp && Math.hypot(pp.x - L.x, pp.z - L.z) < 450) ctx.ui?.toast(t('ev.colosseBell')); } }
       swingV += (-swing * 3.2 - swingV * 0.35) * dt; swing += swingV * dt;
       bell.rotation.z = swing * 0.5 + Math.sin(time * 0.7) * 0.03; bell.rotation.x = swing * 0.12;
       if (Math.abs(swing) > 0.5 && time - lastRing > 1.4 && dCam < 600) { ring(0.4 * (1 - dCam / 600)); lastRing = time; }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { t } from '../i18n.js';
 
 // 8 mondes d'Halcyre. Index = direction (0 = Est, sens trigo, pas de 45°).
 // Monde = angle i*PI/4 ; position (cos, -sin) en (x, z) : z négatif = Nord.
@@ -28,6 +29,8 @@ export const BIOMES = [
     ground: ['#2b1c33', '#5a3a6b'], skyTop: '#1a0f22', skyBot: '#7a3fa0', fog: '#5b2d7a', fogD: 0.0045, sun: '#d08cff',
     tagline: 'L\'air est toxique. On passe dessous.' },
 ];
+// noms, directions et slogans localisés (src/i18n)
+for (const b of BIOMES) { b.name = t('biome.' + b.id + '.name'); b.tagline = t('biome.' + b.id + '.tag'); b.dir = t('dir.' + b.dir); }
 
 export const HUB_RADIUS = 70;
 export const SECTOR = Math.PI / 4;

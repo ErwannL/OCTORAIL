@@ -1,8 +1,7 @@
 import * as THREE from 'three';
-import { sectorIndex } from './biomes.js';
 
-// Seuls le Moyeu et les mondes ouverts (Ouest=4, Sud-Ouest=5) sont accessibles à pied : le reste est derrière des barrières.
-const reachable = (x, z) => Math.hypot(x, z) < 245 || [4, 5].includes(sectorIndex(x, z));
+// Tous les mondes sont accessibles à pied (les 6 mondes rallumés aussi) : seul le bord de la carte est hors jeu.
+const reachable = (x, z) => Math.hypot(x, z) < 1400;
 
 // Collision « géométrie réelle » : on échantillonne la surface de TOUS les modèles statiques affichés
 // et on range, par colonne de 25 cm, les intervalles de hauteur occupés. Ce que tu vois est solide,
@@ -17,8 +16,9 @@ export class VoxelCollision {
 
   _add(x, y, z) {
     const k = key(Math.floor(x / CELL), Math.floor(z / CELL));
-    let iv = this.cols.get(k);
-    if (!iv) { this.cols.set(k, [y, y]); this.points++; return; }
+    const cols = this.cols || this.extra;
+    let iv = cols.get(k);
+    if (!iv) { cols.set(k, [y, y]); this.points++; return; }
     for (let i = 0; i < iv.length; i += 2) {
       if (y >= iv[i] - MERGE && y <= iv[i + 1] + MERGE) { if (y < iv[i]) iv[i] = y; if (y > iv[i + 1]) iv[i + 1] = y; this.points++; return; }
     }
@@ -28,8 +28,9 @@ export class VoxelCollision {
   // intervalle plein [y0, y1] dans la colonne de (x, z)
   _addSpan(x, y0, y1, z) {
     const k = key(Math.floor(x / CELL), Math.floor(z / CELL));
-    let iv = this.cols.get(k);
-    if (!iv) { this.cols.set(k, [y0, y1]); return; }
+    const cols = this.cols || this.extra;
+    let iv = cols.get(k);
+    if (!iv) { cols.set(k, [y0, y1]); return; }
     for (let i = 0; i < iv.length; i += 2) if (y1 >= iv[i] - MERGE && y0 <= iv[i + 1] + MERGE) { iv[i] = Math.min(iv[i], y0); iv[i + 1] = Math.max(iv[i + 1], y1); return; }
     iv.push(y0, y1);
   }
@@ -92,8 +93,25 @@ export class VoxelCollision {
   build(scene, exclude) {
     const t0 = performance.now();
     scene.updateMatrixWorld(true);
+    this._scan(scene, exclude);
+    this.compact();
+    this.ms = Math.round(performance.now() - t0);
+    return this;
+  }
+
+  // Ajoute après coup un objet statique (gardiens, socles, robots posés après la construction) : colonnes supplémentaires
+  // (Map modifiable, interrogée en plus de la table compacte). Utilisable par tous les modules : VOX.addObject(obj).
+  addObject(obj, exclude = new Set()) {
+    if (!obj) return this;
+    obj.updateMatrixWorld(true);
+    const prev = this.cols; this.cols = null; if (!this.extra) this.extra = new Map();
+    try { this._scan(obj, exclude, true); } finally { this.cols = prev; }
+    return this;
+  }
+
+  _scan(scene, exclude, late = false) {
     const m = new THREE.Matrix4(), box = new THREE.Box3(), size = new THREE.Vector3();
-    const skip = (o) => { for (let p = o; p; p = p.parent) if (exclude.has(p) || p.userData.noCollide || p.visible === false) return true; return false; };
+    const skip = (o) => { for (let p = o; p; p = p.parent) if (exclude.has(p) || p.userData.noCollide || p.userData.passable || p.visible === false) return true; return false; };
     scene.traverse(o => {
       if (!o.isMesh || o.isPoints || o.isLine || o.isSprite) return;
       if (skip(o)) return;
@@ -104,16 +122,19 @@ export class VoxelCollision {
       geo.boundingBox.getSize(size);
       if (Math.max(size.x, size.y, size.z) > 1500) return; // ciel, dômes géants
       if (o.isInstancedMesh) {
-        // herbes, cailloux, fleurs, traverses : trop bas/petits pour gêner -> ignorés
-        if (size.y < 0.45 || (size.y < 0.9 && Math.max(size.x, size.z) < 0.9) || o.userData.passable) return; // herbes, touffes, buissons bas : on passe à travers
+        // herbes, fleurs (userData.passable), cailloux < 0,4 m : traversables. Le reste (caisses, tonneaux, bornes, poteaux…) est solide,
+        // même petit : la taille est jugée PAR INSTANCE (échelle comprise), plus sur la géométrie de base.
+        if (size.y < 0.12) return; // décalcomanies, flaques, traverses plates
         const few = o.count <= 40; // objets rares (arbres du Moyeu…) : géométrie complète, couronne comprise
         const fill = !!o.userData.solidFill;
         const smp = (few || fill) ? VoxelCollision.samplesFull(geo, fill ? 0.4 : 0.25) : VoxelCollision.samples(geo, 0.3);
         if (!smp.length) return;
         for (let i = 0; i < o.count; i++) {
+          if (o.userData.movingInst?.has(i)) continue; // instance animée (voir main.js)
           o.getMatrixAt(i, m); m.premultiply(o.matrixWorld);
           if (!reachable(m.elements[12], m.elements[14])) continue;
           if (Math.abs(m.determinant()) < 1e-9) continue; // instance masquée (échelle nulle)
+          if (size.y * Math.hypot(m.elements[4], m.elements[5], m.elements[6]) < 0.4) continue; // caillou / touffe basse
           this._addSamples(smp, m, (few || fill) ? Infinity : m.elements[13] + 3.2 * Math.cbrt(Math.abs(m.determinant())), fill ? m.elements[13] - 2 : null); // nombreux : tronc/base seulement ; volumes pleins remplis jusqu'au sol
         }
       } else {
@@ -122,14 +143,13 @@ export class VoxelCollision {
         if (!reachable(bc.x, bc.z) && geo.boundingSphere.radius < 200) return;
         const e = o.matrixWorld.elements, sx = Math.cbrt(Math.abs(o.matrixWorld.determinant())) || 1;
         const A = VoxelCollision.area(geo) * sx * sx;
-        const sp = Math.max(0.22, Math.sqrt(A / 500000)) / sx; // gros objets (vague) : pas adaptatif
+        // pas adaptatif pour les très gros objets (vague), mais jamais plus de 0,3 m sous 4 m de haut (poteaux, rambardes, murs fins)
+        const sp = Math.max(0.22, Math.sqrt(A / 500000)) / sx, fine = 0.28 / sx;
+        if (sp > fine) { VoxelCollision.walk(geo, fine, (X, Y, Z) => { const y = e[1] * X + e[5] * Y + e[9] * Z + e[13], x = e[0] * X + e[4] * Y + e[8] * Z + e[12], z = e[2] * X + e[6] * Y + e[10] * Z + e[14]; if (!this.groundY || y - this.groundY(x, z) < 4) this._add(x, y, z); }); }
         VoxelCollision.walk(geo, sp, (X, Y, Z) => this._add(e[0] * X + e[4] * Y + e[8] * Z + e[12], e[1] * X + e[5] * Y + e[9] * Z + e[13], e[2] * X + e[6] * Y + e[10] * Z + e[14]));
       }
       this.meshes++;
     });
-    this.compact();
-    this.ms = Math.round(performance.now() - t0);
-    return this;
   }
 
   // Map de tableaux -> table de hachage compacte (typed arrays) : ~10x moins de mémoire
@@ -158,19 +178,27 @@ export class VoxelCollision {
     const r2 = (r + CELL * 0.71) ** 2;
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const cx = (i + 0.5) * CELL - x, cz = (j + 0.5) * CELL - z; if (cx * cx + cz * cz > r2) continue;
-      const h = this._get(key(i, j)); if (h < 0) continue;
+      const kk = key(i, j);
+      if (this.extra) { const iv = this.extra.get(kk); if (iv) for (let q = 0; q < iv.length; q += 2) if (iv[q + 1] > y0 && iv[q] < y1) return true; }
+      const h = this._get(kk); if (h < 0) continue;
       const D = this.H.data, s0 = this.H.start[h], e0 = s0 + this.H.cnt[h];
       for (let q = s0; q < e0; q += 2) if (D[q + 1] > y0 && D[q] < y1) return true;
     }
     return false;
   }
 
+  // Raccourci pour les créatures / PNJ : un corps de rayon r dont les pieds sont à `feet` heurte-t-il le décor ?
+  // (même tranche que le joueur : on monte les marches < 0,62 m, on bute sur le reste)
+  blockedAt(x, z, feet, r = 0.34, step = 0.62, body = 1.75) { return this.solid(x, z, feet + step, feet + body, r); }
+
   // Plus haute surface sous (feet + step) dans un petit disque (pour se tenir debout sur les objets)
   floor(x, z, feet, step, r = 0.2) {
     let best = -Infinity;
     const i0 = Math.floor((x - r) / CELL), i1 = Math.floor((x + r) / CELL), j0 = Math.floor((z - r) / CELL), j1 = Math.floor((z + r) / CELL);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const h = this._get(key(i, j)); if (h < 0) continue;
+      const kk = key(i, j);
+      if (this.extra) { const iv = this.extra.get(kk); if (iv) for (let q = 0; q < iv.length; q += 2) { const top = iv[q + 1]; if (top <= feet + step && top > best) best = top; } }
+      const h = this._get(kk); if (h < 0) continue;
       const D = this.H.data, s0 = this.H.start[h], e0 = s0 + this.H.cnt[h];
       for (let q = s0; q < e0; q += 2) { const top = D[q + 1]; if (top <= feet + step && top > best) best = top; }
     }

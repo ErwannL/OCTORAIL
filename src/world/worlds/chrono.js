@@ -8,6 +8,7 @@ import { Kit, G, MAT, mat, glow } from '../kit.js';
 import { mulberry } from '../../util/noise.js';
 import { WORLD_LORE } from '../../data/lore.js';
 import { t as tr } from '../../i18n.js';
+import { follow, setWalkerTerrain } from '../../game/walker.js';
 
 const PI = Math.PI, H = PI / 2;
 const AX = Math.atan2(-1, -1);              // axe du secteur (x = cos, z = sin) : Nord-Ouest
@@ -64,6 +65,7 @@ function dialTexture() {
 }
 
 export function buildWorld(scene, terrain, net, ctx) {
+  setWalkerTerrain(terrain);
   const rnd = mulberry(30303);
   const H0 = (x, z) => terrain.heightAt(x, z);
   const minH = (x, z, r) => { let m = H0(x, z); for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; m = Math.min(m, H0(x + Math.cos(a) * r, z + Math.sin(a) * r)); } return m; };
@@ -365,7 +367,7 @@ export function buildWorld(scene, terrain, net, ctx) {
   const halo = new THREE.Group(); { const ring = new THREE.Mesh(G.tor(1.1, 0.05, 6, 32), haloM); ring.rotation.x = H; ring.position.y = 0.08; const beam = new THREE.Mesh(G.cyl(0.55, 0.9, 3.2, 16, true), haloM); beam.position.y = 1.6; halo.add(ring, beam); }
   halo.visible = false; scene.add(halo);
 
-  if (typeof window !== 'undefined') window.__chrono = { placed, landmark: L, frags, zones, cuckoos, echoes };
+  if (typeof window !== 'undefined') window.__chrono = { placed, landmark: L, frags, zones, cuckoos, echoes, dame };
 
   // =====================================================================================
   // ANIMATION
@@ -410,7 +412,8 @@ export function buildWorld(scene, terrain, net, ctx) {
       // --- Dame Minute : va-et-vient pressé devant son étal
       if (dame.g) { const t = time * 0.55, s = Math.sin(t), dir = Math.cos(t) >= 0 ? 1 : -1;
         const x = dame.a.x + dame.side.x * s * 3.2 + dame.fwd.x * (1.2 + Math.sin(t * 2.3) * 0.5), z = dame.a.z + dame.side.z * s * 3.2 + dame.fwd.z * (1.2 + Math.sin(t * 2.3) * 0.5);
-        dame.g.position.set(x, H0(x, z) + Math.abs(Math.sin(time * 9)) * 0.06, z);
+        const ag = dame.ag ||= {}; follow(ag, x, z, dt, { r: 0.4, h: 1.7, speed: 4, tag: 'dame' }); // ne traverse pas l'étal (walker.js)
+        dame.g.position.set(ag.x, ag.y + Math.abs(Math.sin(time * 9)) * 0.06, z);
         dame.g.rotation.y = Math.atan2(dame.side.x * dir, dame.side.z * dir) + Math.sin(time * 9) * 0.08;
         if (onFoot && time - dame.say > 30 && Math.hypot(pl.pos.x - x, pl.pos.z - z) < 6) { dame.say = time; ctx.ui?.say?.([{ who: LORE.npcs[0].name, icon: '⌛', color: '#c86b9a', text: LORE.npcs[0].lines[Math.floor(Math.random() * 2)] }]); }
       }

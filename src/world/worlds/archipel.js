@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry } from '../../util/noise.js';
 import { WORLD_LORE } from '../../data/lore.js';
+import { follow, setWalkerTerrain } from '../../game/walker.js';
 
 const PI = Math.PI, H = PI / 2, WI = 2;
 const AX = new THREE.Vector2(0, -1);                  // axe du monde : z négatif
@@ -60,6 +61,7 @@ function seg(vk, a, b, r, color, sides = 5) {
 }
 
 export function buildWorld(scene, terrain, net, ctx) {
+  setWalkerTerrain(terrain);
   const rnd = mulberry(2202);
   const hAt = (x, z) => terrain.heightAt(x, z);
   const minH = (x, z, r) => { let m = hAt(x, z); for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; m = Math.min(m, hAt(x + Math.cos(a) * r, z + Math.sin(a) * r)); } return m; };
@@ -332,10 +334,11 @@ export function buildWorld(scene, terrain, net, ctx) {
     }
     sheepIM = new THREE.InstancedMesh(vk.geo(), matV, sheep.length); sheepIM.castShadow = true; sheepIM.frustumCulled = false; scene.add(sheepIM);
   }
-  const setSheep = (t) => {
+  const SHEEP = { r: 0.55, h: 1.2, speed: 2.5, tag: 'mouton' }; let sheepT = null;
+  const setSheep = (t) => { const dt = sheepT === null ? 0 : Math.min(0.1, Math.max(0, t - sheepT)); sheepT = t;
     sheep.forEach((o, i) => {
-      const walk = Math.max(0, Math.sin(t * 0.25 + o.ph)), a = o.ph + (t * o.w + Math.cos(t * 0.25 + o.ph) * o.w * 4), x = o.cx + Math.cos(a) * o.R, z = o.cz + Math.sin(a) * o.R;
-      const ry = Math.atan2(-(Math.cos(a)), -Math.sin(a)) + (o.w < 0 ? PI : 0), y = hAt(x, z) - 0.04 + walk * Math.abs(Math.sin(t * 6 + i)) * 0.06;
+      const walk = Math.max(0, Math.sin(t * 0.25 + o.ph)), a = o.ph + (t * o.w + Math.cos(t * 0.25 + o.ph) * o.w * 4), tx = o.cx + Math.cos(a) * o.R, tz = o.cz + Math.sin(a) * o.R, ag = o.ag ||= {}; follow(ag, tx, tz, dt, SHEEP); const x = ag.x, z = ag.z; // contourne rochers et clôtures (walker.js)
+      const ry = Math.atan2(-(Math.cos(a)), -Math.sin(a)) + (o.w < 0 ? PI : 0), y = ag.y - 0.04 + walk * Math.abs(Math.sin(t * 6 + i)) * 0.06;
       o.x = x; o.z = z; o.y = y;
       _m.compose(_v.set(x, y, z), _q.setFromEuler(_e.set(0, ry, (1 - walk) * -0.12)), _s.set(o.s, o.s, o.s)); sheepIM.setMatrixAt(i, _m);
     });

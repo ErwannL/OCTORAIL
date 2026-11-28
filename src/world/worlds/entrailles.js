@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Kit, G, mat, glow, MAT } from '../kit.js';
 import { mulberry } from '../../util/noise.js';
 import { WORLD_LORE } from '../../data/lore.js';
+import { follow, setWalkerTerrain } from '../../game/walker.js';
 
 const AX = Math.SQRT1_2; // axe du secteur : (cos45°, +sin45°) en (x, z)
 const LORE = WORLD_LORE.find(w => w.id === 'entrailles');
@@ -37,6 +38,7 @@ function radialTex(inner = '#ffffff') {
 }
 
 export function buildWorld(scene, terrain, net, ctx) {
+  setWalkerTerrain(terrain);
   const rnd = mulberry(70077);
   const H = (x, z) => terrain.heightAt(x, z);
   const clear = (x, z, d) => net.nearest(x, z, d) === null;
@@ -330,8 +332,8 @@ export function buildWorld(scene, terrain, net, ctx) {
     if (orv && orv.a.distanceTo(camPos) < 500) {
       const cyc = 34, u = (time % cyc) / cyc, w = u < 0.4 ? u / 0.4 : u < 0.5 ? 1 : u < 0.9 ? 1 - (u - 0.5) / 0.4 : 0, walking = (u < 0.4 || (u >= 0.5 && u < 0.9));
       const talk = pl && pl.mode === 'foot' && pl.pos.distanceTo(orv.body.position) < 5;
-      if (!talk) orv.pos.copy(orv.a).lerp(orv.b, w * w * (3 - 2 * w));
-      orv.body.position.set(orv.pos.x, H(orv.pos.x, orv.pos.z) + (walking && !talk ? Math.abs(Math.sin(time * 7)) * 0.08 : 0), orv.pos.z);
+      if (!talk) { tmp.copy(orv.a).lerp(orv.b, w * w * (3 - 2 * w)); const ag = orv.ag ||= {}; follow(ag, tmp.x, tmp.z, dt, { r: 0.4, h: 1.5, speed: 3, tag: 'orvald' }); orv.pos.x = ag.x; orv.pos.z = ag.z; orv.gy = ag.y; } // contourne rochers et wagonnet (walker.js)
+      orv.body.position.set(orv.pos.x, (orv.gy ?? H(orv.pos.x, orv.pos.z)) + (walking && !talk ? Math.abs(Math.sin(time * 7)) * 0.08 : 0), orv.pos.z);
       const tgt = talk ? pl.pos : (u < 0.5 ? orv.b : orv.a); orv.body.rotation.y = Math.atan2(tgt.x - orv.pos.x, tgt.z - orv.pos.z);
       orv.legs.forEach((l, i) => l.rotation.x = walking && !talk ? Math.sin(time * 7 + i * Math.PI) * 0.5 : 0);
       if (talk && ctx.input?.ah('interact')) { const n = LORE.npcs[0]; ctx.ui.say([{ who: n.name, icon: '⛏', color: '#7da3d8', text: n.lines[orv.talkT++ % n.lines.length] }]); return; }

@@ -6,11 +6,13 @@ import { Kit, G, mat, MAT, glow } from '../kit.js';
 import { mulberry } from '../../util/noise.js';
 import { WORLD_LORE } from '../../data/lore.js';
 import { t } from '../../i18n.js';
+import { follow, setWalkerTerrain } from '../../game/walker.js';
 
 const PI = Math.PI, H = PI / 2;
 const LORE = WORLD_LORE.find(w => w.id === 'colosse');
 
 export function buildWorld(scene, terrain, net, ctx) {
+  setWalkerTerrain(terrain);
   const rnd = mulberry(90210);
   const hAt = (x, z) => terrain.heightAt(x, z);
   const free = (x, z, r) => net.nearest(x, z, r) === null;
@@ -223,6 +225,7 @@ export function buildWorld(scene, terrain, net, ctx) {
   // ---------------------------------------------------------------- update
   let wasE = false, sneezeT = 40 + rnd() * 30, swing = 0, swingV = 0, lastRing = -9, lichenLine = 0, grigLine = 0, near = false;
   const v3 = new THREE.Vector3(), eul = new THREE.Euler();
+  const GRIG = { r: 0.4, h: 0.9, speed: 3, tag: 'grignoteux' }, FLEA = { r: 0.8, h: 1.8, speed: 5, tag: 'puce' };
   const ring = (vol) => { const a = ctx.audio; if (!a?.ready) return; const t = a.now; for (const [f, v, d] of [[196, 1, 4], [392, 0.5, 3], [466, 0.35, 2.2], [587, 0.25, 1.6], [784, 0.15, 1]]) a.tone(t, f, d, { vol: vol * v * 0.18, attack: 0.004 }); };
   if (typeof window !== 'undefined') window.__colosse = { L, Mk, frags, domes, fleas, placed, huts, grigIM, lichen };
 
@@ -245,14 +248,14 @@ export function buildWorld(scene, terrain, net, ctx) {
       for (const d of domes) { const ph = Math.cos(time * d.sp + d.ph); if (ph < -0.95 && Math.random() < dt * 3 && Math.hypot(camPos.x - d.x, camPos.z - d.z) < 450) ctx.smoke?.emit(v3.set(d.x, d.top.y + 0.5, d.z), new THREE.Vector3((Math.random() - 0.5) * 1.5, 2.5, (Math.random() - 0.5) * 1.5), { life: 2.5, size: 2.5, color: '#d8caa0', alpha: 0.3 }); }
       // Grignoteux
       const jump = Math.max(0, swing * swing * 2);
-      grigs.forEach((g, i) => { g.a += g.sp * dt / Math.max(1, g.r * 0.25); const x = Mk.x + Math.cos(g.a) * g.r, z = Mk.z + Math.sin(g.a) * g.r, hop = Math.abs(Math.sin(time * g.hop + g.ph)) * (0.35 + jump);
-        const sq = 1 + (hop < 0.05 ? -0.12 : 0.05); tm.compose(tv.set(x, hAt(x, z) + hop, z), tq.setFromEuler(eul.set(0, -g.a + (g.sp > 0 ? 0 : PI), 0)), ts.set(1.15 / Math.sqrt(sq), 1.15 * sq, 1.15 / Math.sqrt(sq))); grigIM.setMatrixAt(i, tm); grigE.setMatrixAt(i, tm); });
+      grigs.forEach((g, i) => { g.a += g.sp * dt / Math.max(1, g.r * 0.25); const ag = g.ag ||= {}; follow(ag, Mk.x + Math.cos(g.a) * g.r, Mk.z + Math.sin(g.a) * g.r, dt, GRIG); const x = ag.x, z = ag.z, hop = Math.abs(Math.sin(time * g.hop + g.ph)) * (0.35 + jump); // contourne les étals (walker.js)
+        const sq = 1 + (hop < 0.05 ? -0.12 : 0.05); tm.compose(tv.set(x, ag.y + hop, z), tq.setFromEuler(eul.set(0, -g.a + (g.sp > 0 ? 0 : PI), 0)), ts.set(1.15 / Math.sqrt(sq), 1.15 * sq, 1.15 / Math.sqrt(sq))); grigIM.setMatrixAt(i, tm); grigE.setMatrixAt(i, tm); });
       grigIM.instanceMatrix.needsUpdate = grigE.instanceMatrix.needsUpdate = true;
       // Mère Lichen tapote le sol trois fois
       { const c = (time * 1.4) % 4; cane.rotation.x = c < 3 ? -Math.abs(Math.sin(c * PI)) * 0.35 : 0; lichen.children[0].rotation.z = Math.sin(time * 0.6) * 0.04; }
       // puces-wagons
-      fleas.forEach((f, i) => { const a = time * f.sp + f.ph, x = f.x + Math.cos(a) * f.r, z = f.z + Math.sin(a) * f.r * 0.6, hop = Math.max(0, Math.sin(time * 6 + i)) * 0.15;
-        tm.compose(tv.set(x, hAt(x, z) + hop, z), tq.setFromEuler(eul.set(0, Math.atan2(-Math.sin(a), Math.cos(a) * 0.6), 0)), ts.set(1.6, 1.6, 1.6)); fleaIM.setMatrixAt(i, tm); fleaIM2.setMatrixAt(i, tm);
+      fleas.forEach((f, i) => { const a = time * f.sp + f.ph, ag = f.ag ||= {}; follow(ag, f.x + Math.cos(a) * f.r, f.z + Math.sin(a) * f.r * 0.6, dt, FLEA); const x = ag.x, z = ag.z, hop = Math.max(0, Math.sin(time * 6 + i)) * 0.15;
+        tm.compose(tv.set(x, ag.y + hop, z), tq.setFromEuler(eul.set(0, Math.atan2(-Math.sin(a), Math.cos(a) * 0.6), 0)), ts.set(1.6, 1.6, 1.6)); fleaIM.setMatrixAt(i, tm); fleaIM2.setMatrixAt(i, tm);
         if (Math.random() < dt * 1.5 && camPos && Math.hypot(camPos.x - x, camPos.z - z) < 200) ctx.steam?.emit(v3.set(x, tv.y + 2.6, z), new THREE.Vector3(0, 1.5, 0), { life: 1, size: 0.7, color: '#ffffff', alpha: 0.4 }); });
       fleaIM.instanceMatrix.needsUpdate = fleaIM2.instanceMatrix.needsUpdate = true;
       // spores

@@ -40,7 +40,7 @@ export class WorldCuller {
         idx.forEach((src, j) => { im.getMatrixAt(src, _m); c.setMatrixAt(j, _m); });
         c.castShadow = im.castShadow; c.receiveShadow = im.receiveShadow; c.renderOrder = im.renderOrder;
         c.instanceMatrix.needsUpdate = true; c.computeBoundingSphere();
-        c.userData.noChunk = true;
+        Object.assign(c.userData, im.userData); c.userData.noChunk = true; // garde passable / noCollide / solidFill… (sinon l'herbe découpée devenait « solide »)
         parent.add(c);
       }
       parent.remove(im); im.dispose?.();

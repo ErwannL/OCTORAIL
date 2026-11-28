@@ -171,4 +171,8 @@ export function vehicleTop(m, x, z, r = 0) {
 
 // Piliers solides pour le joueur (arbres…) : cercles verticaux de bas en haut, lus par Player (grille de 16 m)
 export const PILLARS = { cells: new Map(), add(x, z, r) { const k = Math.floor(x / 16) + ',' + Math.floor(z / 16); if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push([x, z, r]); },
-  hit(x, z, rad) { const cx = Math.floor(x / 16), cz = Math.floor(z / 16); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = this.cells.get((cx + i) + ',' + (cz + j)); if (l) for (const [px, pz, r] of l) if (Math.hypot(x - px, z - pz) < r + rad) return true; } return false; } };
+  // corps mobiles (gardiens de l'Octuor…) : cercle suivant obj.position, ignoré si l'objet est caché
+  bodies: [], addBody(obj, r) { this.bodies.push([obj, r]); },
+  hit(x, z, rad) { for (const [o, r] of this.bodies) if (o.visible !== false && o.parent && Math.hypot(x - o.position.x, z - o.position.z) < r + rad) return true;
+    const cx = Math.floor(x / 16), cz = Math.floor(z / 16); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = this.cells.get((cx + i) + ',' + (cz + j)); if (l) for (const [px, pz, r] of l) if (Math.hypot(x - px, z - pz) < r + rad) return true; } return false; } };
+if (typeof window !== 'undefined') window.__PILLARS = PILLARS;

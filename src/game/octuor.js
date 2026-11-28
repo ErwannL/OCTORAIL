@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { WORLD_LORE, HUB_LORE } from '../data/lore.js';
 import { buildGuardian, buildGuardianPedestal } from '../world/guardians.js';
 import { t } from '../i18n.js';
+import { VOX } from '../world/voxcol.js';
+import { PILLARS } from '../world/colliders.js';
 
 // L'OCTUOR : les 8 gardiens égarés (voir docs/LORE.md). SHÉRIF-7 (monde 4) garde sa quête historique dans main.js ;
 // ce module gère les 7 autres + les rayons du Moyeu + le final.
@@ -69,6 +71,8 @@ export function createOctuor(ctx) {
     const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.6, 320, 12, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(BIOMES[i].sun).lerp(new THREE.Color('#9fe8ff'), 0.5), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     beacon.position.set(spot.x, spot.y + 160, spot.z); beacon.userData.noCollide = true; beacon.userData.noCull = true; beacon.frustumCulled = false; scene.add(beacon);
     G[i] = { robot, ped, spot, pedPos, prog: 0, L, req: REQ[i], beacon };
+    // posés après la construction de la collision : le socle rejoint VOX (marche praticable), le robot est un corps solide qui le suit
+    try { VOX.addObject(ped); const bb = new THREE.Box3().setFromObject(robot), sz = bb.getSize(new THREE.Vector3()); PILLARS.addBody(robot, Math.max(0.35, Math.min(1.4, Math.min(sz.x, sz.z) * 0.4))); } catch (e) { console.warn('Octuor collision', e); }
   }
   // CENDRE-0 se cache dans le poêle du saloon : on le pose au plus près de la ville de l'Ouest si elle existe
   if (G[6] && ctx.cendreSpot) { G[6].spot.copy(ctx.cendreSpot); G[6].robot.position.copy(ctx.cendreSpot); }

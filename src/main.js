@@ -46,6 +46,7 @@ import { TSUNAMI_ZONE } from './world/tsunami.js';
 import { zoneRules } from './game/zones.js';
 import { WorldCuller } from './world/cull.js';
 import { t, applyI18n } from './i18n.js';
+import { createFun } from './game/fun.js';
 applyI18n(document);
 
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -251,8 +252,11 @@ const collExclude = new Set();
   const exclude = collExclude;
   for (const x of [sheriff, iceBlock, ...nuggets.list.map(n => n.m), ...crystals.list.map(c => c.m), ...finds.map(f => f.g)]) exclude.add(x);
   scene.traverse(o => { if (o.isMesh && snap.has(o) && !snap.get(o).equals(o.matrixWorld)) exclude.add(o);
-    if (o.isInstancedMesh && isnap.has(o)) { const a = isnap.get(o), b = o.instanceMatrix.array; for (let i = 0; i < b.length; i++) if (a[i] !== b[i]) { exclude.add(o); break; } }
+    if (o.isInstancedMesh && isnap.has(o) && !exclude.has(o)) { const a = isnap.get(o), b = o.instanceMatrix.array, mv = new Set(); // instances mobiles une à une : les immobiles restent solides
+      for (let i = 0; i < b.length; i++) if (a[i] !== b[i]) mv.add(i >> 4);
+      if (mv.size) { if (mv.size > o.count * 0.5) exclude.add(o); else o.userData.movingInst = mv; } }
     if (o.isSkinnedMesh) exclude.add(o); });
+  VOX.groundY = (x, z) => terrain.heightAt(x, z); // échantillonnage fin des gros modèles fusionnés près du sol
   VOX.build(scene, exclude);
   console.log(`Collision géométrique : ${VOX.meshes} modèles, ${VOX.count} colonnes, ${VOX.points} points, ${VOX.ms} ms`);
 }
@@ -900,6 +904,7 @@ function missionText() {
   return t('mis.done', { code: L.code });
 }
 setInterval(() => { if (!started) return; const t = missionText(); if (t && t !== missionText.last) { missionText.last = t; ui.objective(t); } }, 1500);
+let fun = null; // src/game/fun.js : anneaux, livraisons, wagon d'or
 function objectivePos() {
   { const m = myMission(); if (m) return m.st === 'carried' || m.st === 'home' ? m.g.pedPos : (m.st === 'lost' && m.missing.length ? hub.machines.shop.position : m.g.robot.position); }
   const st = STAGES[S.stage]?.id;
@@ -1119,7 +1124,7 @@ function frame() {
   hub.nucleus.rotation.y += dt * 0.6; hub.nucleus.rotation.x += dt * 0.3;
   hub.core.userData.rings.forEach((r, i) => { r.rotation.x += dt * (0.4 + i * 0.3); r.rotation.y += dt * (0.25 - i * 0.1); });
   hub.machines.coal.userData.fly.rotation.x += dt * 2.5;
-  updateBeams(dt); octuor?.update(dt, time); for (const w of worldMods) w.update?.(dt, time, camera.position); westDecor.update(dt, time); gelDecor.update(dt, time); birds.update(dt, time); flags.update(time, camera.position); life.update(dt, time, player.pos); footprints.update(dt, player); dragons.update(dt, time, camera.position); grade.uniforms.time.value = time % 10;
+  updateBeams(dt); octuor?.update(dt, time); if (!fun) { try { fun = createFun({ scene, net, terrain, ui, audio, sparks, camera, input, BIOMES, player, train: () => train, S: () => S, addCredits }); window.__fun = fun; } catch (e) { console.error('Fun', e); fun = { update() {}, target() { return null; } }; } } fun.update(dt, time); for (const w of worldMods) w.update?.(dt, time, camera.position); westDecor.update(dt, time); gelDecor.update(dt, time); birds.update(dt, time); flags.update(time, camera.position); life.update(dt, time, player.pos); footprints.update(dt, player); dragons.update(dt, time, camera.position); grade.uniforms.time.value = time % 10;
   hub.nucleus.scale.setScalar(1 + Math.sin(time * 2) * 0.08);
   signals.update(player.mode === 'cab' ? train : null, time); // rubans de guidage d'aiguillage + lampes de signal
 
@@ -1178,7 +1183,7 @@ function frame() {
   ambianceAt(focus.x, focus.z, amb);
   // boussole + phénomènes
   const friends = [...remotes.entries()].filter(([, r]) => r.state).map(([id, r]) => ({ id, name: r.name, color: r.color, pos: r.avatar.position }));
-  compass.update(dt, { yaw: player.yaw, pos: focus, hubFactor: amb.hub, biome: amb.biome, friends, objective: objectivePos(), enabled: SET.compass && !cinematic }, (start, end) => {
+  compass.update(dt, { yaw: player.yaw, pos: focus, hubFactor: amb.hub, biome: amb.biome, friends, objective: fun?.target() || objectivePos(), enabled: SET.compass && !cinematic }, (start, end) => {
     if (start) { pheno = start; ui.toast(PHENO_INFO[start].msg, false); if (start === 'magnetique' || start === 'aurore') audio.beeps(5, 200); }
     if (end) { pheno = null; ui.toast(t('compass.calm')); }
   });

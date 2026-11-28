@@ -8,6 +8,7 @@ import { mulberry } from '../../util/noise.js';
 import { COLLIDERS } from '../colliders.js';
 import { WORLD_LORE as LORE } from '../../data/lore.js';
 import { t } from '../../i18n.js';
+import { follow, setWalkerTerrain } from '../../game/walker.js';
 
 const PI = Math.PI, H = PI / 2;
 const CYCLE = 160; // s : un « jour » de fonte + une « nuit » de reprise
@@ -53,6 +54,7 @@ function lavaTexture(rnd) {
 }
 
 export function buildWorld(scene, terrain, net, ctx) {
+  setWalkerTerrain(terrain);
   const rnd = mulberry(6606);
   const lore = LORE.find(l => l.id === 'fonderie') || LORE[6];
   const root = new THREE.Group(); root.name = 'fonderie'; scene.add(root);
@@ -356,7 +358,7 @@ export function buildWorld(scene, terrain, net, ctx) {
       if (statue && statue.target !== undefined) { const d = Math.atan2(Math.sin(statue.target - statue.g.rotation.y), Math.cos(statue.target - statue.g.rotation.y)); statue.g.rotation.y += d * Math.min(1, dt * 0.4) * (1 - melt * 0.5); statue.arm.rotation.z = -0.25 + Math.sin(time * 0.1) * 0.05; }
       // Bougeois : flânent autour de la fontaine, raccourcissent en parlant le jour, se reforment la nuit
       if (TOWN) for (let i = 0; i < NB; i++) { const f = folks[i]; f.a += f.w * dt * (0.6 + Math.sin(time * 0.5 + f.ph) * 0.4);
-        const x = TOWN[0] + Math.cos(f.a) * f.r, z = TOWN[1] + Math.sin(f.a) * f.r, y = terrain.heightAt(x, z), talk = Math.max(0, Math.sin(time * 0.7 + f.ph)), hh = f.h * (1 - 0.25 * melt * (0.5 + 0.5 * talk)) * (1 + 0.03 * Math.sin(time * 9 + f.ph) * talk);
+        const ag = f.ag ||= {}; follow(ag, TOWN[0] + Math.cos(f.a) * f.r, TOWN[1] + Math.sin(f.a) * f.r, dt, { r: 0.35 * f.h + 0.1, h: 1.6 * f.h, speed: 2.5, tag: 'bougeois' }); const x = ag.x, z = ag.z, y = ag.y, talk = Math.max(0, Math.sin(time * 0.7 + f.ph)), hh = f.h * (1 - 0.25 * melt * (0.5 + 0.5 * talk)) * (1 + 0.03 * Math.sin(time * 9 + f.ph) * talk);
         const ry = -f.a + (f.w > 0 ? 0 : PI) + Math.sin(time * 3 + f.ph) * 0.08;
         mm.compose(pp.set(x, y - 0.02 + Math.abs(Math.sin(time * 5 + f.ph)) * 0.05, z), qq.setFromEuler(eu.set(0, ry, Math.sin(time * 5 + f.ph) * 0.06)), ss.set(f.h, hh, f.h)); bod.setMatrixAt(i, mm);
         const fs = 1 + Math.sin(time * 13 + i) * 0.15 + talk * 0.35; mm.compose(pp.set(x, y + hh * 1.72, z), qq.setFromEuler(eu.set(Math.sin(time * 7 + i) * 0.1, 0, Math.sin(time * 6 + i) * 0.12)), ss.set(f.h * fs * 0.9, f.h * fs, f.h * fs * 0.9)); fl.setMatrixAt(i, mm);
@@ -368,8 +370,9 @@ export function buildWorld(scene, terrain, net, ctx) {
         let sp; if (tgt !== null) { const d = tgt - dogS.u; dogS.dir = Math.sign(d) || dogS.dir; sp = Math.min(Math.abs(d) * 2, 7.5); }
         else { if (dogS.u > N - 3) dogS.dir = -1; if (dogS.u < 2) dogS.dir = 1; sp = 1.4 + Math.sin(time * 0.3) * 0.6; }
         dogS.speed += (sp - dogS.speed) * Math.min(1, dt * 2); dogS.u = Math.max(0, Math.min(N - 1.001, dogS.u + dogS.dir * dogS.speed * dt / 2));
-        const i0 = Math.floor(dogS.u), f = dogS.u - i0, a = dogPath[i0], b = dogPath[Math.min(N - 1, i0 + 1)], x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f;
-        dog.position.set(x, terrain.heightAt(x, z), z); dog.rotation.y = Math.atan2((b[0] - a[0]) * dogS.dir, (b[1] - a[1]) * dogS.dir);
+        const i0 = Math.floor(dogS.u), f = dogS.u - i0, a = dogPath[i0], b = dogPath[Math.min(N - 1, i0 + 1)], dg = dogS.ag ||= {};
+        follow(dg, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, dt, { r: 0.35, h: 0.8, speed: 9, snap: 40, tag: 'gaufre' }); // contourne (walker.js)
+        dog.position.set(dg.x, dg.y, dg.z); dog.rotation.y = Math.atan2((b[0] - a[0]) * dogS.dir, (b[1] - a[1]) * dogS.dir);
         const gait = time * (4 + dogS.speed * 2.2); legs.forEach((l, j) => { l.rotation.x = Math.sin(gait + (j === 0 || j === 3 ? 0 : PI)) * Math.min(0.7, 0.15 + dogS.speed * 0.12); });
         dog.children[0].position.y = Math.abs(Math.sin(gait)) * 0.04;
         const P = ctx.player; if (P && P.mode === 'foot' && P.pos.distanceTo(dog.position) < 3 && time - dogS.said > 12) { dogS.said = time; const n = lore.npcs[1]; try { ctx.ui.say([{ who: n.name, icon: '🐕', color: '#c8762a', text: n.lines[melt > 0.5 ? 1 : 0] }]); } catch (e) { /* */ } } }

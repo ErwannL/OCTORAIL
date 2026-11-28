@@ -18,53 +18,54 @@
     <div class="logo">
       <div class="logo-ring"></div>
       <h1>OCTO<span>RAIL</span></h1>
-      <p class="tag">Huit voies. Huit mondes. Un seul réseau à rallumer.</p>
+      <p class="tag" data-i18n="title.tag">Huit voies. Huit mondes. Un seul réseau à rallumer.</p>
     </div>
     <div class="menu">
-      <label>Ton nom de passager <input id="name" maxlength="14" placeholder="Passager"></label>
+      <div class="lang-switch" data-i18n-title="lang.title"><button data-lang="fr">🇫🇷 FR</button><button data-lang="en">🇬🇧 EN</button></div>
+      <label><span data-i18n="title.name">Ton nom de passager</span> <input id="name" maxlength="14" placeholder="Passager" data-i18n-ph="title.namePh"></label>
       <div class="colors" id="colors"></div>
-      <button id="play-solo" class="big">▶ Jouer</button>
+      <button id="play-solo" class="big" data-i18n="title.play">▶ Jouer</button>
       <div class="mp">
-        <div class="mp-tabs"><button id="mp-tab-host" class="on">🏠 Créer un salon</button><button id="mp-tab-join">🔗 Rejoindre un ami</button></div>
+        <div class="mp-tabs"><button id="mp-tab-host" class="on" data-i18n="mp.tabHost">🏠 Créer un salon</button><button id="mp-tab-join" data-i18n="mp.tabJoin">🔗 Rejoindre un ami</button></div>
         <div id="mp-host" class="mp-pane">
-          <div class="mp-ips">Donne cette adresse à tes amis : <b id="my-ips">…</b></div>
-          <input id="room" maxlength="12" placeholder="Code salon (optionnel, ex: VAPEUR)">
-          <button id="play-mp">Héberger le salon (1-8 joueurs)</button>
+          <div class="mp-ips"><span data-i18n="mp.giveAddr">Donne cette adresse à tes amis :</span> <b id="my-ips">…</b></div>
+          <input id="room" maxlength="12" placeholder="Code salon (optionnel, ex: VAPEUR)" data-i18n-ph="mp.roomPh">
+          <button id="play-mp" data-i18n="mp.host">Héberger le salon (1-8 joueurs)</button>
         </div>
         <div id="mp-join" class="mp-pane hidden">
-          <input id="host-ip" maxlength="60" placeholder="Adresse de l'hôte (ex: 25.12.34.56)">
-          <input id="room-join" maxlength="12" placeholder="Code salon (si l'hôte en a mis un)">
-          <button id="play-join">Rejoindre la partie</button>
+          <input id="host-ip" maxlength="60" placeholder="Adresse de l'hôte (ex: 25.12.34.56)" data-i18n-ph="mp.hostIpPh">
+          <input id="room-join" maxlength="12" placeholder="Code salon (si l'hôte en a mis un)" data-i18n-ph="mp.roomJoinPh">
+          <button id="play-join" data-i18n="mp.join">Rejoindre la partie</button>
           <div id="join-msg" class="mp-msg"></div>
         </div>
       </div>
-      <label class="q">Qualité graphique <select id="quality"><option value="auto">Auto (s'adapte à ton PC)</option><option value="bas">Basse (PC modeste)</option><option value="moyen">Moyenne</option><option value="haut">Haute</option><option value="ultra">Ultra 4K (grosse carte graphique)</option></select></label>
-      <button id="reset" class="small">Effacer la sauvegarde</button>
+      <label class="q"><span data-i18n="title.quality">Qualité graphique</span> <select id="quality"><option value="auto" data-i18n="q.autoLong">Auto (s'adapte à ton PC)</option><option value="bas" data-i18n="q.basLong">Basse (PC modeste)</option><option value="moyen" data-i18n="q.moyen">Moyenne</option><option value="haut" data-i18n="q.haut">Haute</option><option value="ultra" data-i18n="q.ultraLong">Ultra 4K (grosse carte graphique)</option></select></label>
+      <button id="reset" class="small" data-i18n="title.reset">Effacer la sauvegarde</button>
       <p class="hint" id="title-hint">Souris : regarder (clic pour capturer, ou maintenir clic droit) · ZQSD/WASD : bouger · E : interagir · M : carte · H : sifflet · Échap : libérer la souris</p>
     </div>
-    <div class="credits">Démo technique · Monde 1-2 sur 8 · Halcyre</div>
+    <div class="credits" data-i18n="title.credits">Démo technique · Monde 1-2 sur 8 · Halcyre</div>
   </section>
 
   <div id="hud" class="hidden">
     <div id="compass"><div class="cp-strip"></div><div class="cp-needle"></div><div class="cp-status"></div><div class="cp-frost"></div></div>
     <div id="top-left">
-      <div id="credits"><span class="ico">◈</span> <b id="cr">0</b> crédits Octave</div>
+      <div id="credits"><span class="ico">◈</span> <b id="cr">0</b> <span data-i18n="hud.credits">crédits Octave</span></div>
       <div id="world-name"></div>
       <div id="players"></div>
     </div>
-    <div id="objective"><div class="obj-title">OBJECTIF</div><div id="obj-text"></div></div>
+    <div id="objective"><div class="obj-title" data-i18n="hud.objective">OBJECTIF</div><div id="obj-text"></div></div>
     <div id="train-panel" class="hidden">
       <div class="tp-head"><span id="loco-name"></span></div>
       <div class="gauge-row">
         <div class="dial"><svg viewBox="0 0 100 60"><path d="M10 55 A40 40 0 0 1 90 55" class="track"/><path id="speed-arc" d="M10 55 A40 40 0 0 1 90 55" class="val"/></svg><div class="dv"><b id="speed">0</b><small>km/h</small></div></div>
         <div class="bars">
-          <div class="bar-l"><span>Pression</span><div><i id="b-press"></i></div></div>
-          <div class="bar-l"><span>Charbon</span><div><i id="b-coal"></i></div></div>
-          <div class="bar-l"><span>Eau</span><div><i id="b-water"></i></div></div>
-          <div class="bar-l" id="pump-row"><span>Pompage</span><div><i id="b-pump"></i></div></div>
+          <div class="bar-l"><span data-i18n="hud.pressure">Pression</span><div><i id="b-press"></i></div></div>
+          <div class="bar-l"><span data-i18n="hud.coal">Charbon</span><div><i id="b-coal"></i></div></div>
+          <div class="bar-l"><span data-i18n="hud.water">Eau</span><div><i id="b-water"></i></div></div>
+          <div class="bar-l" id="pump-row"><span data-i18n="hud.pump">Pompage</span><div><i id="b-pump"></i></div></div>
         </div>
       </div>
-      <div id="switch">Aiguillage : <b id="sw">TOUT DROIT</b> <small id="sw-keys">(A / D)</small></div>
+      <div id="switch"><span data-i18n="hud.switch">Aiguillage :</span> <b id="sw">TOUT DROIT</b> <small id="sw-keys">(A / D)</small></div>
       <div id="next-node"></div>
       <div class="keys" id="cab-keys"></div>
     </div>
@@ -76,8 +77,8 @@
     <div id="crosshair"></div>
     <div id="lockhint" class="hidden"></div>
     <div id="keyhints" class="hidden"></div>
-    <div id="helpbtn">I · Aide</div>
-    <div id="help" class="hidden"><h3>COMMANDES <small>(I pour fermer)</small></h3><div id="help-body"></div></div>
+    <div id="helpbtn" data-i18n="hud.helpBtn">I · Aide</div>
+    <div id="help" class="hidden"><h3 data-i18n="hud.helpTitle">COMMANDES <small>(I pour fermer)</small></h3><div id="help-body"></div></div>
     <div id="progress" class="hidden"><div><i id="b-prog"></i></div><span id="prog-label"></span></div>
   </div>
 
@@ -87,52 +88,53 @@
   </div>
 
   <section id="shop" class="panel hidden">
-    <h2>COMPTOIR DU MOYEU</h2>
-    <p class="sub">Les Bâtisseurs acceptent les crédits Octave.</p>
+    <h2 data-i18n="shop.title">COMPTOIR DU MOYEU</h2>
+    <p class="sub" data-i18n="shop.sub">Les Bâtisseurs acceptent les crédits Octave.</p>
     <div id="shop-list"></div>
     <button class="close">Fermer [Échap]</button>
   </section>
 
   <section id="pause" class="panel hidden">
-    <h2>PAUSE</h2>
-    <nav class="tabs"><button data-tab="audio" class="on">Son</button><button data-tab="video">Vidéo</button><button data-tab="ctrl">Contrôles</button><button data-tab="touches">Touches</button></nav>
+    <h2 data-i18n="pause.title">PAUSE</h2>
+    <nav class="tabs"><button data-tab="audio" class="on" data-i18n="pause.audio">Son</button><button data-tab="video" data-i18n="pause.video">Vidéo</button><button data-tab="ctrl" data-i18n="pause.ctrl">Contrôles</button><button data-tab="touches" data-i18n="pause.keys">Touches</button></nav>
     <div class="tab" data-tab="audio">
-      <label class="row">Volume général <input type="range" id="s-master" min="0" max="1" step="0.05"></label>
-      <label class="row">Musique <input type="range" id="s-music" min="0" max="1" step="0.05"></label>
-      <label class="row">Effets sonores <input type="range" id="s-sfx" min="0" max="1" step="0.05"></label>
-      <label class="row">Ambiance (vent, glace) <input type="range" id="s-ambience" min="0" max="1" step="0.05"></label>
+      <label class="row"><span data-i18n="pause.master">Volume général</span> <input type="range" id="s-master" min="0" max="1" step="0.05"></label>
+      <label class="row"><span data-i18n="pause.music">Musique</span> <input type="range" id="s-music" min="0" max="1" step="0.05"></label>
+      <label class="row"><span data-i18n="pause.sfx">Effets sonores</span> <input type="range" id="s-sfx" min="0" max="1" step="0.05"></label>
+      <label class="row"><span data-i18n="pause.ambience">Ambiance (vent, glace)</span> <input type="range" id="s-ambience" min="0" max="1" step="0.05"></label>
     </div>
     <div class="tab hidden" data-tab="video">
-      <label class="row">Qualité <select id="s-quality"><option value="auto">Auto (s'adapte)</option><option value="bas">Basse</option><option value="moyen">Moyenne</option><option value="haut">Haute</option><option value="ultra">Ultra 4K</option></select></label>
-      <label class="row">Champ de vision <input type="range" id="s-fov" min="50" max="95" step="1"><output id="o-fov"></output></label>
-      <label class="row">Lueur (bloom) <input type="checkbox" id="s-bloom"></label>
-      <label class="row">Ombres <input type="checkbox" id="s-shadows"></label>
-      <label class="row">Tremblement caméra <input type="checkbox" id="s-shake"></label>
-      <label class="row">Boussole <input type="checkbox" id="s-compass"></label>
-      <label class="row">Panneau des touches (K) <input type="checkbox" id="s-hints"></label>
-      <label class="row">Vue à la 1re personne (V) <input type="checkbox" id="s-fp"></label>
-      <p class="note">La qualité « Auto » baisse la résolution si ton PC rame.</p>
+      <div class="row lang-row"><span data-i18n="pause.lang">Langue</span> <span class="lang-switch"><button data-lang="fr">🇫🇷 Français</button><button data-lang="en">🇬🇧 English</button></span></div>
+      <label class="row"><span data-i18n="pause.quality">Qualité</span> <select id="s-quality"><option value="auto" data-i18n="q.auto">Auto (s'adapte)</option><option value="bas" data-i18n="q.bas">Basse</option><option value="moyen" data-i18n="q.moyen">Moyenne</option><option value="haut" data-i18n="q.haut">Haute</option><option value="ultra" data-i18n="q.ultra">Ultra 4K</option></select></label>
+      <label class="row"><span data-i18n="pause.fov">Champ de vision</span> <input type="range" id="s-fov" min="50" max="95" step="1"><output id="o-fov"></output></label>
+      <label class="row"><span data-i18n="pause.bloom">Lueur (bloom)</span> <input type="checkbox" id="s-bloom"></label>
+      <label class="row"><span data-i18n="pause.shadows">Ombres</span> <input type="checkbox" id="s-shadows"></label>
+      <label class="row"><span data-i18n="pause.shake">Tremblement caméra</span> <input type="checkbox" id="s-shake"></label>
+      <label class="row"><span data-i18n="pause.compass">Boussole</span> <input type="checkbox" id="s-compass"></label>
+      <label class="row"><span data-i18n="pause.hints">Panneau des touches (K)</span> <input type="checkbox" id="s-hints"></label>
+      <label class="row"><span data-i18n="pause.fp">Vue à la 1re personne (V)</span> <input type="checkbox" id="s-fp"></label>
+      <p class="note" data-i18n="pause.note">La qualité « Auto » baisse la résolution si ton PC rame.</p>
     </div>
     <div class="tab hidden" data-tab="ctrl">
-      <label class="row">Sensibilité souris <input type="range" id="s-sens" min="0.05" max="2" step="0.05"><output id="o-sens"></output></label>
-      <label class="row">Lissage souris <input type="checkbox" id="s-smooth"></label>
-      <label class="row">Inverser l'axe vertical <input type="checkbox" id="s-invertY"></label>
+      <label class="row"><span data-i18n="pause.sens">Sensibilité souris</span> <input type="range" id="s-sens" min="0.05" max="2" step="0.05"><output id="o-sens"></output></label>
+      <label class="row"><span data-i18n="pause.smooth">Lissage souris</span> <input type="checkbox" id="s-smooth"></label>
+      <label class="row"><span data-i18n="pause.invert">Inverser l'axe vertical</span> <input type="checkbox" id="s-invertY"></label>
     </div>
-    <div class="tab hidden" data-tab="touches"><div id="keylist"></div><button id="keys-reset" class="small">Touches par défaut</button></div>
-    <div class="pause-actions"><button id="resume" class="big">Reprendre</button><button id="to-title">Retour au titre</button></div>
+    <div class="tab hidden" data-tab="touches"><div id="keylist"></div><button id="keys-reset" class="small" data-i18n="pause.keysReset">Touches par défaut</button></div>
+    <div class="pause-actions"><button id="resume" class="big" data-i18n="pause.resume">Reprendre</button><button id="to-title" data-i18n="pause.toTitle">Retour au titre</button></div>
   </section>
 
   <section id="map" class="panel hidden">
-    <h2>PLAN DE L'OCTAVE</h2>
+    <h2 data-i18n="map.title">PLAN DE L'OCTAVE</h2>
     <canvas id="map-cv" width="720" height="720"></canvas>
     <button class="close">Fermer [M]</button>
   </section>
 
   <section id="endcard" class="screen hidden">
     <h1>1 / 8</h1>
-    <h2>GARDIENS RENTRÉS CHEZ EUX</h2>
+    <h2 data-i18n="end.title">GARDIENS RENTRÉS CHEZ EUX</h2>
     <p id="end-text"></p>
-    <button id="end-continue" class="big">Continuer à explorer</button>
+    <button id="end-continue" class="big" data-i18n="end.continue">Continuer à explorer</button>
   </section>
 </div>
 <script type="module" src="/src/main.js"></script>

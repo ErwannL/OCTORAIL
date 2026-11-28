@@ -199,3 +199,9 @@ select { background: rgba(0,0,0,0.5); border: 1px solid var(--line); color: var(
 .mp-pane { display: flex; flex-direction: column; gap: 6px; } .mp-pane.hidden { display: none; } .mp-ips { font-size: 13px; opacity: .9; } .mp-ips b { color: #ffe3a8; user-select: all; }
 #title .mp { display: flex; flex-direction: column; gap: 8px; } #title .mp > * { width: 100%; } .mp-tabs button { padding: 8px 6px; white-space: nowrap; } .mp-pane input, .mp-pane button { width: 100%; box-sizing: border-box; }
 .mp-msg { font-size: 12.5px; line-height: 1.5; color: #ffd9a0; min-height: 0; } .mp-msg:empty { display: none; }
+/* Sélecteur de langue (titre + pause) */
+.menu { position: relative; }
+.menu > .lang-switch { position: absolute; top: -14px; right: 12px; display: flex; gap: 4px; }
+.lang-switch button { padding: 3px 8px; font-size: 12px; background: #2a2018; color: var(--ink); box-shadow: none; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; opacity: 0.7; }
+.lang-switch button.on { background: linear-gradient(#e2b45a, #a8742a); color: #2a1606; opacity: 1; }
+.lang-row .lang-switch { display: inline-flex; gap: 6px; }

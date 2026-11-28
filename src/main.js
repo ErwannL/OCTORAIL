@@ -284,7 +284,7 @@ function shieldMat(c1, c2, hx, hy, k = 1) {
       void main(){ vec3 V = normalize(cameraPosition - vW); float f = pow(1. - abs(dot(V, vN)), 2.6);
         vec2 h = vec2(atan(vP.z, vP.x) * ${hx.toFixed(2)}, vP.y * ${hy.toFixed(2)}); vec2 g = abs(fract(h + vec2(0., fract(floor(h.x) * .5))) - .5);
         float hex = smoothstep(.46, .5, max(g.x, g.y)); float band = smoothstep(.9, 1., sin(vP.y / length(vP) * 12. - time * 1.4) * .5 + .5);
-        float a = f * .55 + hex * (.05 + f * .25) + band * .08; a *= smoothstep(-.3, .1, vP.y / length(vP));
+        float a = f * .5 + band * .05 * f; a *= smoothstep(-.3, .1, vP.y / length(vP));
         gl_FragColor = vec4(mix(${c1}, ${c2}, band), a * k); }` });
 }
 const bubbles = (() => {
@@ -487,7 +487,7 @@ netc.on('state', m => { const r = remotes.get(m.id); if (!r) return; if (!r.stat
 netc.on('shared', m => {
   const prevStage = S.stage; const prevSheriff = S.sheriff;
   S = { ...S, ...m.shared };
-  if (S.stage !== prevStage) ui.objective(STAGES[S.stage].text);
+  if (S.stage !== prevStage) ui.objective(missionText() || STAGES[S.stage].text);
   refreshFinds(); refreshResources();
   if (S.sheriff !== prevSheriff) placeSheriff();
   if (S.sheriff === 'home' && prevSheriff !== 'home') deliveryCinematic();
@@ -502,7 +502,7 @@ function pushShared() { saveState(S); netc.send({ t: 'shared', shared: S }); }
 // ------------------------------------------------------------------ Progression
 function setStage(id) {
   const i = STAGES.findIndex(s => s.id === id);
-  if (i > S.stage) { S.stage = i; ui.objective(STAGES[i].text); audio.pickup(); pushShared(); }
+  if (i > S.stage) { S.stage = i; ui.objective(missionText() || STAGES[i].text); audio.pickup(); pushShared(); }
 }
 // les gisements se reconstituent : toutes les 90 s, un tiers des pépites et cristaux ramassés réapparaît
 setInterval(() => { if (!started) return; let n = 0;
@@ -562,7 +562,7 @@ function intro() {
     { ...OCT, text: 'Seules deux voies répondent encore : l\'OUEST — Poussière-sur-Rail — et le SUD-OUEST — Gelure.' },
     { ...OCT, text: 'Une draisine t\'attend au quai Ouest. Elle n\'a pas de moteur. Toi, si. Bonne chance, passager.' },
   ], () => {
-    cinematic = null; ui.letterbox(false); S.introDone = true; S.stage = Math.max(S.stage, 1); ui.objective(STAGES[S.stage].text); pushShared(); input.wantLock = true;
+    cinematic = null; ui.letterbox(false); S.introDone = true; S.stage = Math.max(S.stage, 1); ui.objective(missionText() || STAGES[S.stage].text); pushShared(); input.wantLock = true;
     
   }), 1400);
 }
@@ -856,7 +856,22 @@ function freeSheriff() {
 }
 
 // ------------------------------------------------------------------ Objectif pour la boussole
+// --- missions en multijoueur : le joueur 1 suit la quête principale (Shérif, Ouest) ; chaque autre joueur a SON gardien à ramener,
+//     depuis SA gare (personne n'est envoyé au Western au début)
+const MISSION_BY_SLOT = [null, 5, 3, 1, 2, 7, 0, 6];
+function myMission() { if (!netc.online || !me.slot || !octuor) return null; const i = MISSION_BY_SLOT[me.slot % 8]; const g = octuor.G[i]; return g ? { i, g, st: octuor.status()[g.L.code] || 'lost' } : null; }
+function missionText() {
+  const m = myMission(); if (!m) return null; const L = m.g.L, home = BIOMES[L.home], stuck = BIOMES[L.stuckIn], myQuay = BIOMES[STATIONS[me.slot % 8]];
+  const need = { 0: 'grappin-aimant + wagon-plateau', 1: 'lance-filet + wagon-vitrine', 2: 'foreuse + treuil + wagon-vitrine', 3: 'ancre de gravité + wagon-vitrine', 5: 'cryo-wagon', 6: 'les 7 autres gardiens rentrés + wagon-vitrine', 7: 'stabilisateur + sécateur + wagon-vitrine' }[m.i];
+  const head = `Ta mission : ramener <b>${L.code}</b> chez lui (<b>${home.name}</b>).`;
+  if (m.st === 'lost') return `${head}<small>Il est coincé à <b>${stuck.name}</b> (${stuck.dir}). Ta draisine t'attend à ton quai <b>${myQuay.dir}</b>. Il te faudra : ${need} (Comptoir). Crédits : fragments (E), trouvailles, glace-mémoire, pépites.</small>`;
+  if (m.st === 'free') return `${head}<small>Il est libre ! Amène ton train avec ${need.split('+').pop().trim()} à côté de lui, puis [E].</small>`;
+  if (m.st === 'carried') return `${head}<small>Il est à bord : roule jusqu'à son piédestal, au terminus de <b>${home.name}</b> (${home.dir}), et arrête-toi.</small>`;
+  return `Mission accomplie : <b>${L.code}</b> est rentré ! <small>Aide les autres passagers (TAB pour voir où ils sont).</small>`;
+}
+setInterval(() => { if (!started) return; const t = missionText(); if (t && t !== missionText.last) { missionText.last = t; ui.objective(t); } }, 1500);
 function objectivePos() {
+  { const m = myMission(); if (m) return m.st === 'carried' || m.st === 'home' ? m.g.pedPos : m.g.robot.position; }
   const st = STAGES[S.stage]?.id;
   if (st === 'gold') return net.nodes.get('J4').p && { x: net.nodes.get('J4').p.x, z: net.nodes.get('J4').p.y };
   if (st === 'buy' || st === 'gear') return hub.machines.shop.position;

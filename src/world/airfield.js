@@ -42,7 +42,7 @@ export function createAirField(scene, steps = 48) {
         // irisation « savon » : la teinte glisse avec l'angle
         vec3 iri = 0.5 + 0.5 * cos(6.28 * (f * 1.3 + vec3(0.0, 0.33, 0.67)) + time * 0.3);
         vec3 col = mix(vec3(0.45, 0.82, 1.0), iri, 0.35); col = mix(col, vec3(1.0, 0.88, 0.55), band);
-        float al = f * 0.55 + hex * (0.04 + f * 0.22) + band * 0.07;
+        float al = f * 0.5 + band * 0.05 * f; // bulle de savon : reflet sur les bords uniquement (plus de quadrillage)
         gl_FragColor = vec4(col, al);
       }` });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));

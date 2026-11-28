@@ -20,7 +20,7 @@ const TH = +(process.argv[2] || 0.15), OUT = process.argv[3];
     const o = __oct, T = o.THREE, scene = o.scene;
     // zones auditées : Moyeu (r < 110) + 130 m autour de chaque terminus (villes, sites des mondes)
     const zones = [{ x: 0, z: 0, r: 110, name: 'Moyeu' }];
-    for (const n of o.net.nodes.values()) if (/^T\d/.test(n.id)) zones.push({ x: n.pos ? n.pos.x : n.x, z: n.pos ? n.pos.z : n.z, r: 130, name: n.id });
+    for (const n of o.net.nodes.values()) if (/^T\d/.test(n.id)) zones.push({ x: n.p.x, z: n.p.z ?? n.p.y, r: 130, name: n.id });
     const zoneOf = (x, z) => { for (const zn of zones) if (Math.hypot(x - zn.x, z - zn.z) < zn.r) return zn.name; return null; };
     const skipObj = new Set();
     const mark = x => x && x.traverse && x.traverse(c => skipObj.add(c));
@@ -33,12 +33,16 @@ const TH = +(process.argv[2] || 0.15), OUT = process.argv[3];
       if (!mt || mt.transparent || mt.opacity < 1 || mt.visible === false) return true;
       if (m.isPoints || m.isLine || m.isSprite || m.isSkinnedMesh) return true;
       if (!m.visible) return true;
+      if (mt.vertexColors && mt.metalness === 0 && (mt.roughness === 0.92 || mt.roughness === 0.85) && mt.flatShading) return true; // végétation (FLORA_MAT)
       return false;
     };
     const units = []; // {box, src, label, zone}
     const box = new T.Box3(), tmp = new T.Box3(), mtx = new T.Matrix4();
-    const rootOf = m => { let r = m; while (r.parent && r.parent !== scene && r.parent.children.length <= 12) r = r.parent; return r; };
-    const labelOf = m => { const r = rootOf(m); return (r.name || r.type) + ':' + (r.uuid.slice(0, 6)); };
+    // racine d'un prop : l'ancêtre le plus haut (sous la scène) dont l'emprise reste < 24 m (un bâtiment, une machine) ; au-delà = conteneur (ville, Moyeu)
+    const ext = new Map(), _b = new T.Box3(), _s = new T.Vector3();
+    const extent = a => { if (!ext.has(a)) { _b.setFromObject(a); _b.getSize(_s); ext.set(a, _b.isEmpty() ? 0 : Math.max(_s.x, _s.z)); } return ext.get(a); };
+    const rootOf = m => { let r = m; while (r.parent && r.parent !== scene && !r.parent.isScene && extent(r.parent) < 24) r = r.parent; return r; };
+    const labelOf = m => { const r = rootOf(m); let nm = ''; for (let a = m; a && !nm; a = a.parent) nm = a.name; const mt = Array.isArray(m.material) ? m.material[0] : m.material; return (nm || r.type) + '#' + (r.parent ? r.parent.children.indexOf(r) : 0) + ':' + (mt?.color ? mt.color.getHexString() : '') + ':' + r.uuid.slice(0, 4); };
     const big = 40;
     // composantes connexes d'un grand maillage fusionné (Kit) : union-find sur l'index
     const comps = (geo) => {
@@ -73,7 +77,7 @@ const TH = +(process.argv[2] || 0.15), OUT = process.argv[3];
         return;
       }
       const r = rootOf(m), key = 'R' + r.uuid;
-      let u = byRoot.get(key); if (!u) byRoot.set(key, u = { box: new T.Box3(), src: key, label: labelOf(m) });
+      let u = byRoot.get(key); if (!u) byRoot.set(key, u = { box: new T.Box3(), src: key, label: labelOf(m), par: r.parent, idx: r.parent ? r.parent.children.indexOf(r) : 0 });
       u.box.union(tmp);
     });
     for (const u of byRoot.values()) units.push(u);
@@ -91,6 +95,8 @@ const TH = +(process.argv[2] || 0.15), OUT = process.argv[3];
     for (const l of grid.values()) for (let a = 0; a < l.length; a++) for (let c = a + 1; c < l.length; c++) {
       const i = Math.min(l[a], l[c]), j = Math.max(l[a], l[c]), k = i + ':' + j; if (seen.has(k)) continue; seen.add(k);
       const A = U[i], B = U[j]; if (A.src === B.src) continue;
+      // pièces d'un même assemblage ajoutées à la suite dans le même conteneur (ex. machines du Moyeu : un Mesh par matériau) = attaches voulues
+      if (A.par && A.par === B.par && Math.abs(A.idx - B.idx) <= 8) continue;
       if (!A.box.intersectsBox(B.box)) continue;
       const I = A.box.clone().intersect(B.box), s = I.getSize(new T.Vector3());
       if (s.x < 0.15 || s.y < 0.15 || s.z < 0.15) continue;

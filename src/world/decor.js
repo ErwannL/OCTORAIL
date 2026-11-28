@@ -3,6 +3,7 @@ import { Kit, G, mat, MAT, glow } from './kit.js';
 import { sectorIndex } from './biomes.js';
 import { mulberry } from '../util/noise.js';
 import { COLLIDERS } from './colliders.js';
+import { TOWN_ZONE } from './props.js';
 import { textSprite } from './tracks.js';
 import { TSUNAMI_ZONE } from './tsunami.js';
 import { rockShapeGeometry } from './flora.js';
@@ -100,30 +101,41 @@ export function buildTrackside(scene, net, terrain) {
       const a = e.pts[k - 1], b = e.pts[k + 1], p = e.pts[k];
       const nx = -(b.z - a.z), nz = b.x - a.x, L = Math.hypot(nx, nz) || 1;
       // le poteau se décale (6,5 / 8 / 4,2 m) s'il tombe au pied d'une pente ou d'une falaise, sinon il est sauté
-      let x = 0, z = 0, ok = false;
+      let x = 0, z = 0, ok = false, banned = false;
       for (const off of [5.2, 6.5, 8, 4.2]) {
         x = p.x + nx / L * off; z = p.z + nz / L * off;
-        if (Math.hypot(x, z) < 75 || TSUNAMI_ZONE.test(x, z, 6)) break;
-        if (goodSpot(terrain, x, z, 0.7, 0.7) && !net.nearest(x, z, off - 1.5)) { ok = true; break; }
+        if (Math.hypot(x, z) < 75 || TSUNAMI_ZONE.test(x, z, 6) || TOWN_ZONE.test(x, z, 4)) { banned = true; break; } // pas de poteau dans la rue de la ville western (lampadaires, porches)
+        if (goodSpot(terrain, x, z, 0.7, 0.7) && !net.nearest(x, z, off - 1.5) && !COLLIDERS.blocked(x, terrain.heightAt(x, z) + 1.5, z, 1.6)) { ok = true; break; } // jamais à travers un bâtiment (ville western : poteau dans le bureau du shérif)
       }
-      if (!ok) { prev = null; continue; }
+      if (!ok) { if (banned || (prev && ++prev.gap > 2)) prev = null; continue; } // poteau sauté : la ligne enjambe jusqu'à 2 emplacements (≤ 96 m)
       const y = terrain.heightAt(x, z);
       const ang = Math.atan2(b.x - a.x, b.z - a.z) + H;
       const sec = sectorIndex(x, z);
-      posts.push({ x, y, z, ang, ice: sec === 5, lean: ((x * 7.13 + z * 3.7) % 1) * 0.04 - 0.02 }); COLLIDERS.circle(x, z, 0.22, 99, -99, false);
+      const post = { x, y, z, ang, ice: sec === 5, lean: ((x * 7.13 + z * 3.7) % 1) * 0.04 - 0.02, wired: false };
       // points d'attache = SOMMET de chaque isolateur, calculés avec la vraie transformation du poteau (cap + inclinaison)
-      const pm = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), posts[posts.length - 1].lean)), new THREE.Vector3(1, 1, 1));
+      const pm = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), post.lean)), new THREE.Vector3(1, 1, 1));
       const tops = WIRE_PINS.map(([px, py]) => new THREE.Vector3(px, py, 0).applyMatrix4(pm));
       if (prev) {
-        tops.forEach((B, n) => {
-          const A = prev.tops[n], sag = Math.min(1.0, A.distanceTo(B) * 0.03);
-          let last = A;
-          for (let s = 1; s <= 8; s++) { const t = s / 8; const q = A.clone().lerp(B, t); q.y -= 4 * t * (1 - t) * sag; wires.push(last.x, last.y, last.z, q.x, q.y, q.z); last = q; }
-        });
+        // la portée ne doit pas raser le sol (bosse entre deux poteaux) : sinon on coupe la ligne ici
+        const span = prev.tops[0].distanceTo(tops[0]), sag = Math.min(1.8, span * 0.03);
+        let clear = true;
+        for (let s = 1; s < 8 && clear; s++) { const t = s / 8, q = prev.tops[4].clone().lerp(tops[4], t); if (q.y - 4 * t * (1 - t) * sag - terrain.heightAt(q.x, q.z) < 3.0) clear = false; }
+        if (clear) {
+          tops.forEach((B, n) => {
+            const A = prev.tops[n];
+            let last = A;
+            for (let s = 1; s <= 8; s++) { const t = s / 8; const q = A.clone().lerp(B, t); q.y -= 4 * t * (1 - t) * sag; wires.push(last.x, last.y, last.z, q.x, q.y, q.z); last = q; }
+          });
+          prev.post.wired = post.wired = true;
+        }
       }
-      prev = { tops };
+      posts.push(post);
+      prev = { tops, post, gap: 0 };
     }
   }
+  // un poteau sans aucun fil (isolé entre deux zones sautées) n'a rien à porter : on ne le plante pas (avant : isolateurs « dans le vide »)
+  for (let i = posts.length - 1; i >= 0; i--) if (!posts[i].wired) posts.splice(i, 1);
+  for (const p of posts) COLLIDERS.circle(p.x, p.z, 0.22, 99, -99, false);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), yAx = new THREE.Vector3(0, 1, 0);
   const all = [], icy = [];
   posts.forEach(p => { q.setFromAxisAngle(yAx, p.ang); q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), p.lean)); m.compose(new THREE.Vector3(p.x, p.y, p.z), q, one); all.push(m.clone()); if (p.ice) icy.push(m.clone()); });

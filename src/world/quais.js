@@ -57,7 +57,7 @@ export function buildBalustrade(k, mats) {
   const lantern = glow('#ffcf7a', 3);
   for (let i = 0; i < 8; i++) for (const d of GATE_D) {
     const th = gateAng(d), a = i * PI / 4 + th, [x, z] = ptAt(a, R);
-    k.add(G.box(0.62, 2.4, 0.62), stoneDark, { p: [x, -0.8, z], r: [0, a, 0] }); // socle enterré
+    k.add(G.box(0.5, 2.4, 0.5), stoneDark, { p: [x, -0.8, z], r: [0, a, 0] }); // socle enterré (0,5 m : ne mord plus sur l'escalier)
     k.add(G.box(0.46, 1.7, 0.46), stone, { p: [x, 1.15, z], r: [0, a, 0] });
     k.add(G.box(0.62, 0.14, 0.62), brass, { p: [x, 2.07, z], r: [0, a, 0] });
     k.add(G.cyl(0.05, 0.08, 0.3, 8), iron, { p: [x, 2.3, z] });
@@ -101,7 +101,7 @@ export function buildQuai(k, signs, b, i, mats) {
 
   // ---- accès depuis la place du Moyeu : volée de 3 marches (0,21 m), palier, passage à niveau sur l'anneau, palier, quai
   const A0 = 47.2, STEPS = [[45.4, 0.48], [46.3, 0.69], [47.2, TOP]];
-  const dA0 = D0 - 0.25, dA1 = D1 + 0.25, dAc = (dA0 + dA1) / 2, dAw = dA1 - dA0;
+  const dA0 = D0 - 0.2, dA1 = D1 + 0.2,  /* 5 cm de jour avec les socles des poteaux d'entrée (GATE_D) */ dAc = (dA0 + dA1) / 2, dAw = dA1 - dA0;
   // chaque marche est un bloc DISTINCT (r .. marche suivante) : plus aucun dessus de marche coplanaire avec le dallage du passage
   // (l'ancienne 3e marche, 47,2..48,4 à y = TOP, doublait le dallage -> rayures scintillantes). La 3e marche = le bord du dallage.
   STEPS.forEach(([r, top], n) => {
@@ -117,7 +117,7 @@ export function buildQuai(k, signs, b, i, mats) {
     for (const [r0, r1] of [[R_X0, RING_R - 0.9], [RING_R - 0.6, RING_R + 0.6], [RING_R + 0.9, R_X1]])
       k.add(arcSlab(r0, r1, A + aLo, A + aHi, 0.5), timber, { p: [0, TOP - 0.5 - 0.04, 0] }); }
   // bordures latérales de l'accès
-  for (const d of [D0 - 0.12, D1 + 0.12]) for (const [r0, r1] of [[A0, R_X0], [R_X1, R0]]) bx(coping, (r0 + r1) / 2, d, TOP / 2 - 0.1, r1 - r0, TOP + 0.2, 0.24); // interrompues au passage à niveau (ne barrent plus les rails de l'anneau)
+  for (const d of [D0 - 0.1, D1 + 0.1]) for (const [r0, r1] of [[A0, R_X0], [R_X1, R0]]) bx(coping, (r0 + r1) / 2, d, TOP / 2 - 0.1, r1 - r0, TOP + 0.2, 0.2); // interrompues au passage à niveau (ne barrent plus les rails de l'anneau)
 
   // ---- butoir de fin de voie (r = STUB_R)
   { const bm = mat('#8a1f1f', { roughness: 0.6 });

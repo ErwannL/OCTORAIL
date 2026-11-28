@@ -66,6 +66,8 @@ export function mergeSimple(arr) {
   return r;
 }
 
+// emprise de la ville western (repère monde) : les poteaux télégraphiques et autres décors de voie l'évitent
+export const TOWN_ZONE = { test: () => false };
 export function buildWestern(scene, terrain, net, interact) {
   const rnd = mulberry(99);
   for (let v = 0; v < 3; v++) scatter(scene, terrain, net, rnd, 7, [4], mesaGeometry(v + 1), FLORA_MAT, { rMin: 200, sMin: 1.5, sMax: 3.8, yOff: 4.2, collide: 3.6, collideTop: 9, shadow: true, slopeMax: 2.5 }); // buttes stratifiées : posées EN PREMIER (les autres objets les évitent)
@@ -110,7 +112,7 @@ export function buildWestern(scene, terrain, net, interact) {
     for (const sx of [-1, 1]) { sk.add(G.box(0.1, 0.7, 3.2), pl, { p: P(sx * 0.8, 1.3, 0), r: [0, ry, 0] }); for (const lz of [-1.1, 1.1]) { sk.add(G.tor(0.62, 0.06, 5, 16), irn, { p: P(sx * 0.95, 0.65, lz), r: [0, ry + H, 0] }); for (let i = 0; i < 4; i++) sk.add(G.box(0.05, 1.2, 0.05), dk, { p: P(sx * 0.95, 0.65, lz), r: [i * PI / 4, ry + H, 0] }); sk.add(G.cyl(0.08, 0.08, 1.9, 6), irn, { p: P(0, 0.65, lz), r: [0, ry, H] }); } }
     sk.add(G.cyl(0.9, 0.9, 3.0, 10, true), mat('#e4d6b0', { roughness: 0.95, side: THREE.DoubleSide }), { p: P(0, 1.7, -0.1), r: [H, 0, ry], s: [1, 1, 0.8] });
     sk.add(G.box(0.1, 0.1, 2.4), dk, { p: P(0, 0.75, 2.8), r: [0, ry, 0] }); };
-  wagon(-7.8, -70, 0.5);
+  wagon(-7.8, -80, 0.5); // au-delà de la dernière rangée (à -70 il traversait le trottoir et l'auvent de l'épicerie)
   // puits
   { const x = -7.5, z = -19; sk.add(G.cyl(1.0, 1.05, 0.9, 14), mat('#a8977c', { roughness: 0.95 }), { p: [x, 0.45, z] }); sk.add(G.cyl(0.85, 0.85, 0.05, 14), mat('#1d3a4a', { roughness: 0.2 }), { p: [x, 0.88, z] });
     for (const sx of [-1, 1]) sk.add(G.box(0.12, 2.0, 0.12), dk, { p: [x + sx * 0.95, 1.9, z] }); sk.add(G.box(2.2, 0.12, 0.12), dk, { p: [x, 2.9, z] }); sk.add(G.cone(1.4, 0.9, 4), mat('#5a3a20'), { p: [x, 3.4, z], r: [0, PI / 4, 0], s: [1.2, 1, 0.8] }); sk.add(G.cyl(0.05, 0.05, 0.9, 5), irn, { p: [x, 2.5, z] }); }
@@ -185,6 +187,7 @@ export function buildWestern(scene, terrain, net, interact) {
   }
   scene.add(town);
   town.updateMatrixWorld(true);
+  { const inv = town.matrixWorld.clone().invert(), v = new THREE.Vector3(); TOWN_ZONE.test = (x, z, m = 0) => { v.set(x, town.position.y, z).applyMatrix4(inv); return Math.abs(v.x) < 22 + m && v.z < 24 + m && v.z > -104 - m; }; }
   for (const b of town.children) {
     if (b.userData.bw) { const v = b.getWorldPosition(new THREE.Vector3()); const fw = new THREE.Vector3(0, 0, 1).applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion())); COLLIDERS.box(v.x + fw.x * 0.1, v.z + fw.z * 0.1, b.userData.bw / 2 + 0.3, b.userData.bd / 2 + 0.3, Math.atan2(fw.x, fw.z)); }
   }
@@ -196,7 +199,7 @@ export function buildWestern(scene, terrain, net, interact) {
     for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + PI / 6; const c = town.localToWorld(new THREE.Vector3(Math.cos(a) * 3.5, 0, 18 + Math.sin(a) * 3.5)); COLLIDERS.circle(c.x, c.z, 0.3); } }
   for (const a of autos) { const v = a.localToWorld(new THREE.Vector3(0, 0, 1.9)); COLLIDERS.circle(v.x, v.z, 0.95); }
   { const v = town.localToWorld(new THREE.Vector3(-7.5, 0, -19)); COLLIDERS.circle(v.x, v.z, 1.1, terrain.heightAt(v.x, v.z) + 1.0); }
-  { const v = town.localToWorld(new THREE.Vector3(-7.8, 0, -70)); COLLIDERS.circle(v.x, v.z, 1.4, terrain.heightAt(v.x, v.z) + 1.9); }
+  { const v = town.localToWorld(new THREE.Vector3(-7.8, 0, -80)); COLLIDERS.circle(v.x, v.z, 1.4, terrain.heightAt(v.x, v.z) + 1.9); }
   for (const x of [-5.6, 5.6]) { const v = town.localToWorld(new THREE.Vector3(x, 0, -100)); COLLIDERS.circle(v.x, v.z, 0.5); }
   const pedWorld = town.localToWorld(new THREE.Vector3(0, 1.2 + Math.max(0, pedY), 18));
   interact.add({ id: 'pedestal', pos: pedWorld, r: 7, label: t('it.pedestal') });

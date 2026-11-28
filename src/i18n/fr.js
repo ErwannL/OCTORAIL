@@ -424,4 +424,11 @@ export default {
   "mis2.free": "<small><b>Étape 3/4</b> — Il est libre ! Gare ton train avec {wagon} juste à côté de lui, descends et appuie sur [E].</small>",
   "mis2.carry": "<small><b>Étape 4/4</b> — Il est à bord : roule jusqu\u2019à son piédestal au terminus de <b>{home}</b> ({dir}) et arrête-toi près de lui.</small>",
   "mis2.cendre": "<small>CENDRE-0 ne sortira que quand les 7 autres seront rentrés. Ramène d\u2019abord les autres.</small>",
+  "upd.title": "Nouvelle version {v} disponible",
+  "upd.text": "Tu as la version {cur}. La mise à jour est obligatoire pour jouer et pour rejoindre tes amis : elle se télécharge, puis le jeu redémarre tout seul.",
+  "upd.go": "⬇ Mettre à jour",
+  "upd.quit": "Quitter",
+  "upd.dl": "Téléchargement… {p} %",
+  "upd.restart": "Installation… le jeu redémarre.",
+  "upd.err": "Échec : {e}",
 };

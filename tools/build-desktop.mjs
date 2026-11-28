@@ -13,13 +13,30 @@ if (existsSync('desktop/icon.png')) cpSync('desktop/icon.png', join(STAGE, 'icon
 cpSync('dist', join(STAGE, 'game'), { recursive: true });
 cpSync('node_modules/ws', join(STAGE, 'node_modules/ws'), { recursive: true });
 writeFileSync(join(STAGE, 'package.json'), JSON.stringify({ name: 'octorail', productName: 'OCTORAIL', version: VERSION, description: 'OCTORAIL — huit voies, huit mondes', author: 'OCTORAIL', main: 'main.cjs', dependencies: { ws: '8.18.0' } }, null, 1));
-writeFileSync(join(TOOLS, 'builder.json'), JSON.stringify({
+cpSync('desktop/icon.ico', join(TOOLS, 'icon.ico'));
+// config JS : afterPack pose l'icône OCTORAIL dans l'exe de l'application (resedit, sans Wine) avant l'empaquetage portable
+writeFileSync(join(TOOLS, 'builder.config.cjs'), `const path = require('path'), fs = require('fs');
+module.exports = { ...${JSON.stringify({
   appId: 'com.octorail.game', productName: 'OCTORAIL', electronVersion: '33.2.1',
   directories: { app: STAGE, output: join(TOOLS, 'out') }, npmRebuild: false, asar: true,
-  win: { target: [{ target: 'portable', arch: ['x64'] }, { target: 'dir', arch: ['x64'] }], signAndEditExecutable: false },
+  win: { target: [{ target: 'portable', arch: ['x64'] }], signAndEditExecutable: false, icon: join(TOOLS, 'icon.ico') },
   portable: { artifactName: 'OCTORAIL.exe' },
-}, null, 1));
-sh(`npx electron-builder --win --config ${join(TOOLS, 'builder.json')}`, TOOLS);
+}, null, 1)},
+  afterPack: async (ctx) => {
+    const ResEdit = require('resedit'); const exe = path.join(ctx.appOutDir, 'OCTORAIL.exe');
+    const data = fs.readFileSync(exe); const res = ResEdit.NtExecutableResource.from(ResEdit.NtExecutable.from(data, { ignoreCert: true }));
+    const exeObj = ResEdit.NtExecutable.from(data, { ignoreCert: true }); const rs = ResEdit.NtExecutableResource.from(exeObj);
+    const ico = ResEdit.Data.IconFile.from(fs.readFileSync(path.join(__dirname, 'icon.ico')));
+    const groups = ResEdit.Resource.IconGroupEntry.fromEntries(rs.entries);
+    const gid = groups.length ? groups[0].id : 1, lang = groups.length ? groups[0].lang : 1033;
+    ResEdit.Resource.IconGroupEntry.replaceIconsForResource(rs.entries, gid, lang, ico.icons.map(i => i.data));
+    const vi = ResEdit.Resource.VersionInfo.fromEntries(rs.entries)[0];
+    if (vi) { vi.setStringValues({ lang: 1033, codepage: 1200 }, { ProductName: 'OCTORAIL', FileDescription: 'OCTORAIL', CompanyName: 'OCTORAIL', LegalCopyright: 'OCTORAIL' }); vi.outputToResourceEntries(rs.entries); }
+    rs.outputResource(exeObj); fs.writeFileSync(exe, Buffer.from(exeObj.generate()));
+    console.log('  • icône OCTORAIL posée sur', exe);
+  },
+};`);
+sh(`npx electron-builder --win --config ${join(TOOLS, 'builder.config.cjs')}`, TOOLS);
 mkdirSync('release', { recursive: true });
 cpSync(join(TOOLS, 'out', 'OCTORAIL.exe'), 'release/OCTORAIL.exe');
 writeFileSync('release/version.json', JSON.stringify({ version: VERSION, url: 'https://github.com/ErwannL/OCTORAIL/raw/claude/vigilant-gates-gz038s/release/OCTORAIL.exe' }, null, 1));

@@ -206,3 +206,9 @@ select { background: rgba(0,0,0,0.5); border: 1px solid var(--line); color: var(
 .lang-switch button.on { background: linear-gradient(#e2b45a, #a8742a); color: #2a1606; opacity: 1; }
 .lang-row .lang-switch { display: inline-flex; gap: 6px; }
 @media (max-height: 860px) { #title .logo h1 { font-size: clamp(48px, 9vh, 120px); margin: 0; } #title .tag { margin: 4px 0 10px; } #title .menu { padding-top: 14px; padding-bottom: 12px; gap: 8px; } #title .hint { display: none; } } @media (max-height: 640px) { #title .tag, #title .credits { display: none; } }
+#upd { position: fixed; inset: 0; z-index: 200; background: radial-gradient(circle at 50% 40%, rgba(40,26,12,.88), rgba(8,5,3,.96)); display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+.upd-card { width: min(520px, 92vw); background: rgba(22,16,11,.97); border: 2px solid var(--brass2, #c8a25a); border-radius: 14px; padding: 26px 28px; text-align: center; color: #f1e6cf; box-shadow: 0 20px 60px #000; font-family: 'Chakra Petch', sans-serif; }
+.upd-logo { font-family: Rye, serif; font-size: 40px; color: #ffe3a8; letter-spacing: 1px; } .upd-logo span { color: #ff9a3a; }
+.upd-card h3 { margin: 10px 0 6px; color: #e9c46a; } .upd-card p { opacity: .85; line-height: 1.5; }
+.upd-bar { display: none; height: 14px; background: #2a2018; border: 1px solid #8a6a35; border-radius: 8px; overflow: hidden; margin: 16px 0 6px; } .upd-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #e9c46a, #ff9a3a); transition: width .2s; }
+.upd-btns { display: flex; gap: 10px; margin-top: 16px; } .upd-btns button { flex: 1; }

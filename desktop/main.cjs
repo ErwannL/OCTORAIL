@@ -22,6 +22,8 @@ function startServer() {
         const cmd = `powershell -NoProfile -Command "Start-Process netsh -Verb RunAs -WindowStyle Hidden -ArgumentList 'advfirewall firewall add rule name=OCTORAIL dir=in action=allow protocol=TCP localport=8787-8797 profile=any'; Start-Process netsh -Verb RunAs -WindowStyle Hidden -ArgumentList 'advfirewall firewall add rule name=OCTORAIL-app dir=in action=allow program=\"${exe}\" profile=any'"`;
         exec(cmd, err => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: !err, err: err ? String(err.message).slice(0, 200) : null })); }); return;
       }
+      if (p === '/update/info' && local) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(UPD)); }
+      if (p === '/update/go' && local) { doUpdate(); res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"ok":true}'); }
       if (p === '/info') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ips: myIps(), port: PORT, desktop: true })); }
       if (p === '/' || p === '') p = '/index.html';
       const f = path.normalize(path.join(DIST, p));
@@ -56,26 +58,27 @@ function startServer() {
 // --- mise à jour obligatoire : on compare la version avec release/version.json sur GitHub (dépôt public)
 const VERSION_URL = 'https://raw.githubusercontent.com/ErwannL/OCTORAIL/claude/vigilant-gates-gz038s/release/version.json';
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) > (y[i] || 0)) return true; if ((x[i] || 0) < (y[i] || 0)) return false; } return false; };
+// état de la mise à jour, lu par le jeu (fenêtre modale aux couleurs d'OCTORAIL) via /update/*
+const UPD = { available: false, current: process.env.OCTO_FAKE_VERSION || app.getVersion(), latest: null, url: null, state: 'idle', progress: 0, error: null };
 async function checkUpdate() {
+  try { const r = await net.fetch(VERSION_URL + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const v = await r.json();
+    if (v.version && newer(v.version, process.env.OCTO_FAKE_VERSION || app.getVersion())) Object.assign(UPD, { available: true, latest: v.version, url: v.url }); } catch {}
+}
+async function doUpdate() {
+  if (UPD.state === 'downloading') return; UPD.state = 'downloading'; UPD.progress = 0;
   try {
-    const r = await net.fetch(VERSION_URL + '?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return true;
-    const v = await r.json(); if (!v.version || !newer(v.version, app.getVersion())) return true;
-    const choice = dialog.showMessageBoxSync({ type: 'info', title: 'OCTORAIL — mise à jour', message: `Nouvelle version ${v.version} disponible (tu as ${app.getVersion()}).`, detail: 'La mise à jour est obligatoire pour jouer (et pour rejoindre tes amis).\nElle se télécharge puis le jeu redémarre tout seul.', buttons: ['Mettre à jour', 'Quitter'], defaultId: 0, cancelId: 1, noLink: true });
-    if (choice !== 0) { app.quit(); return false; }
-    const prog = new BrowserWindow({ width: 420, height: 160, frame: false, resizable: false, backgroundColor: '#1a120a', alwaysOnTop: true });
-    prog.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent('<body style="margin:0;background:#1a120a;color:#ffe3a8;font:15px sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;flex-direction:column"><b style="font-size:20px">OCTORAIL</b><p id=t>Téléchargement de la mise à jour…</p></body>'));
-    const res = await net.fetch(v.url); if (!res.ok) throw new Error('HTTP ' + res.status);
-    const buf = Buffer.from(await res.arrayBuffer());
-    const dir = path.dirname(process.env.PORTABLE_EXECUTABLE_FILE || process.execPath), dest = path.join(dir, 'OCTORAIL-' + v.version + '.exe');
-    fs.writeFileSync(dest, buf);
-    require('node:child_process').spawn(dest, [], { detached: true, stdio: 'ignore' }).unref();
-    app.quit(); return false;
-  } catch (e) { dialog.showMessageBoxSync({ type: 'warning', title: 'OCTORAIL', message: 'Impossible de vérifier ou télécharger la mise à jour.', detail: String(e.message || e) + '\nTu peux jouer en solo ; pour le multijoueur, tout le monde doit avoir la même version.' }); return true; }
+    const res = await net.fetch(UPD.url); if (!res.ok) throw new Error('HTTP ' + res.status);
+    const total = +res.headers.get('content-length') || 75e6, chunks = []; let got = 0; const rd = res.body.getReader();
+    for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(Buffer.from(value)); got += value.length; UPD.progress = Math.min(0.99, got / total); }
+    const dir = path.dirname(process.env.PORTABLE_EXECUTABLE_FILE || process.execPath), dest = path.join(dir, 'OCTORAIL-' + UPD.latest + '.exe');
+    fs.writeFileSync(dest, Buffer.concat(chunks)); UPD.progress = 1; UPD.state = 'restarting';
+    setTimeout(() => { require('node:child_process').spawn(dest, [], { detached: true, stdio: 'ignore' }).unref(); app.quit(); }, 1200);
+  } catch (e) { UPD.state = 'error'; UPD.error = String(e.message || e); }
 }
 
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
-  if (app.isPackaged && !(await checkUpdate())) return;
+  if (app.isPackaged || process.env.OCTO_TEST_UPDATE) await checkUpdate();
   const port = await startServer();
   const win = new BrowserWindow({ width: 1600, height: 900, minWidth: 960, minHeight: 540, title: 'OCTORAIL', backgroundColor: '#120d08', autoHideMenuBar: true, show: false,
     icon: path.join(__dirname, 'icon.png'), webPreferences: { backgroundThrottling: false } });

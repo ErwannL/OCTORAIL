@@ -535,4 +535,11 @@ export default {
   "mis2.free": "<small><b>Step 3/4</b> — It\u2019s free! Park your train with {wagon} right next to it, step off and press [E].</small>",
   "mis2.carry": "<small><b>Step 4/4</b> — It\u2019s on board: drive to its pedestal at the end of the line in <b>{home}</b> ({dir}) and stop next to it.</small>",
   "mis2.cendre": "<small>CENDRE-0 will only come out once the 7 others are home. Bring the others back first.</small>",
+  "upd.title": "New version {v} available",
+  "upd.text": "You have version {cur}. Updating is required to play and to join your friends: it downloads, then the game restarts by itself.",
+  "upd.go": "⬇ Update",
+  "upd.quit": "Quit",
+  "upd.dl": "Downloading… {p} %",
+  "upd.restart": "Installing… the game is restarting.",
+  "upd.err": "Failed: {e}",
 };

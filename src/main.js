@@ -324,7 +324,23 @@ function renderHints() {
 let meltProgress = 0, coldFaint = false, questGuard = false, phenoK = 0, lastFog = 1;
 
 // ------------------------------------------------------------------ Écran titre
-const BUILD = 'v42';
+const BUILD = 'v43';
+// --- mise à jour obligatoire (OCTORAIL.exe) : fenêtre aux couleurs du jeu, au-dessus de l'écran titre
+(function updateGate() {
+  fetch('/update/info').then(r => r.ok ? r.json() : null).then(u => {
+    if (!u || !u.available) return;
+    const el = document.createElement('div'); el.id = 'upd';
+    el.innerHTML = `<div class="upd-card"><div class="upd-logo">OCTO<span>RAIL</span></div><h3>${t('upd.title', { v: u.latest })}</h3><p>${t('upd.text', { cur: u.current })}</p>
+      <div class="upd-bar"><i></i></div><small class="upd-st"></small><div class="upd-btns"><button class="big upd-go">${t('upd.go')}</button><button class="upd-quit">${t('upd.quit')}</button></div></div>`;
+    document.body.appendChild(el);
+    const bar = el.querySelector('.upd-bar i'), st = el.querySelector('.upd-st');
+    el.querySelector('.upd-quit').onclick = () => window.close();
+    el.querySelector('.upd-go').onclick = () => { el.querySelector('.upd-btns').style.display = 'none'; el.querySelector('.upd-bar').style.display = 'block'; fetch('/update/go');
+      const iv = setInterval(() => fetch('/update/info').then(r => r.json()).then(s => { bar.style.width = Math.round(s.progress * 100) + '%';
+        st.textContent = s.state === 'error' ? t('upd.err', { e: s.error }) : s.state === 'restarting' ? t('upd.restart') : t('upd.dl', { p: Math.round(s.progress * 100) });
+        if (s.state === 'error') { clearInterval(iv); el.querySelector('.upd-btns').style.display = 'flex'; } }), 250); };
+  }).catch(() => {});
+})();
 (function titleScreen() {
   { const v = document.createElement('div'); v.textContent = 'OCTORAIL ' + BUILD; v.style.cssText = 'position:fixed;right:10px;bottom:8px;font:12px Chakra Petch,sans-serif;color:#c8a25a;opacity:.75;z-index:99;pointer-events:none'; document.body.appendChild(v); }
   { const cr = document.querySelector('#title .credits'); let i = Math.floor(Math.random() * LOADING_TIPS.length); const tick = () => { if (cr && !started) { cr.textContent = t('quote', { q: LOADING_TIPS[i++ % LOADING_TIPS.length] }); setTimeout(tick, 6000); } }; tick(); }

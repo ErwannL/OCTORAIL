@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { G, mat, MAT, glow } from './kit.js';
 import { textSprite } from './tracks.js';
 import { COLLIDERS } from './colliders.js';
-import { STUB_R, MERGE_R, RING_R } from './network.js';
+import { STUB_R, MERGE_R, RING_R, QSIDE } from './network.js';
 
 // ------------------------------------------------------------------ Quais du Moyeu
 // Repère d'un quai i (angle a = i·π/4) :
@@ -35,19 +35,20 @@ function arcSlab(r0, r1, a0, a1, h) {
 export function buildBalustrade(k, mats) {
   const { stone, stoneDark, brass, iron } = mats;
   const R = QUAI.GATE_R, th1 = gateAng(GATE_D[0]), th2 = gateAng(GATE_D[1]);
+  const gate = i => QSIDE[i % 8] > 0 ? [th1, th2] : [-th2, -th1]; // ouverture devant le quai i (côté du quai : voir QSIDE)
   const ptAt = (a, r) => [Math.cos(a) * r, -Math.sin(a) * r];
   // poteaux de pierre
   for (let n = 0; n < 64; n++) {
     const a = n / 64 * PI * 2;
     let skip = false;
-    for (let i = 0; i < 8; i++) { const lo = i * PI / 4 + th1 - 0.045, hi = i * PI / 4 + th2 + 0.045; if (a > lo && a < hi) skip = true; }
+    for (let i = 0; i < 8; i++) { const [g0, g1] = gate(i), lo = i * PI / 4 + g0 - 0.045, hi = i * PI / 4 + g1 + 0.045; if (a > lo && a < hi) skip = true; }
     if (skip) continue;
     const [x, z] = ptAt(a, R);
     k.add(G.cyl(0.18, 0.22, 3.1, 8), stone, { p: [x, -0.25, z] }); // ancré profond : jamais en l'air
   }
   // mains courantes en laiton (haute + basse), entre deux entrées
   for (let i = 0; i < 8; i++) {
-    const aS = i * PI / 4 + th2, aE = (i + 1) * PI / 4 + th1, arc = aE - aS;
+    const aS = i * PI / 4 + gate(i)[1], aE = (i + 1) * PI / 4 + gate(i + 1)[0], arc = aE - aS;
     const top = G.tor(R, 0.12, 5, 28, arc); top.rotateX(H); top.rotateY(aE);
     k.add(top, brass, { p: [0, 1.32, 0] });
     const low = G.tor(R, 0.05, 4, 28, arc); low.rotateX(H); low.rotateY(aE);
@@ -56,7 +57,7 @@ export function buildBalustrade(k, mats) {
   // poteaux d'entrée ornés : pilier de pierre, chapiteau de laiton, lanterne
   const lantern = glow('#ffcf7a', 3);
   for (let i = 0; i < 8; i++) for (const d of GATE_D) {
-    const th = gateAng(d), a = i * PI / 4 + th, [x, z] = ptAt(a, R);
+    const th = gateAng(d) * QSIDE[i], a = i * PI / 4 + th, [x, z] = ptAt(a, R);
     k.add(G.box(0.5, 2.4, 0.5), stoneDark, { p: [x, -0.8, z], r: [0, a, 0] }); // socle enterré (0,5 m : ne mord plus sur l'escalier)
     k.add(G.box(0.46, 1.7, 0.46), stone, { p: [x, 1.15, z], r: [0, a, 0] });
     k.add(G.box(0.62, 0.14, 0.62), brass, { p: [x, 2.07, z], r: [0, a, 0] });
@@ -72,7 +73,8 @@ export function buildBalustrade(k, mats) {
 export function buildQuai(k, signs, b, i, mats) {
   const { stone, stoneDark, brass, iron, wood } = mats;
   const a = i * PI / 4, cs = Math.cos(a), sn = Math.sin(a);
-  const P = (r, d) => [cs * r - sn * d, -sn * r - cs * d];     // (radial, latéral) -> (x, z)
+  const sd = QSIDE[i];                                          // quais impairs : symétriques (le raccord d'anneau change de côté)
+  const P = (r, d) => [cs * r - sn * d * sd, -sn * r - cs * d * sd];     // (radial, latéral) -> (x, z)
   const { D0, D1, R0, R1, TOP } = QUAI, W = D1 - D0, DC = (D0 + D1) / 2, L = R1 - R0, RM = (R0 + R1) / 2;
   // pose une géométrie alignée sur le repère du quai (x local = radial, z local = vers la voie)
   const put = (geo, m, r, d, y, ry = 0, rz = 0) => { const [x, z] = P(r, d); k.add(geo, m, { p: [x, y, z], r: [0, a + ry, rz] }); };
@@ -113,7 +115,7 @@ export function buildQuai(k, signs, b, i, mats) {
   bx(paving, (A0 + R_X0) / 2, DC, TOP / 2 - 0.65, R_X0 - A0, TOP + 1.3, W);
   bx(paving, (R_X1 + R0) / 2, DC, TOP / 2 - 0.65, R0 - R_X1, TOP + 1.3, W); // s'arrête AU quai (avant : 0,3 m de dallage coplanaire superposé)
   // passage à niveau : planches courbes entre et de part et d'autre des rails de l'anneau (rails à RING_R ± 0,75)
-  { const aLo = Math.asin((D0 - 0.2) / RING_R), aHi = Math.asin((D1 + 0.2) / RING_R), A = a;
+  { const aLo = sd > 0 ? Math.asin((D0 - 0.2) / RING_R) : -Math.asin((D1 + 0.2) / RING_R), aHi = sd > 0 ? Math.asin((D1 + 0.2) / RING_R) : -Math.asin((D0 - 0.2) / RING_R), A = a;
     for (const [r0, r1] of [[R_X0, RING_R - 0.9], [RING_R - 0.6, RING_R + 0.6], [RING_R + 0.9, R_X1]])
       k.add(arcSlab(r0, r1, A + aLo, A + aHi, 0.5), timber, { p: [0, TOP - 0.5 - 0.04, 0] }); }
   // bordures latérales de l'accès
@@ -167,7 +169,7 @@ export function buildQuai(k, signs, b, i, mats) {
   for (const r of COLS) {
     bx(iron, r, DC, TOP + 3.4, 0.14, 0.14, DOUT - DIN);
     const run1 = DC - DIN, y0 = TOP + 3.4, y1 = ridgeY - 0.1, ang = Math.atan2(y1 - y0, run1), ln = Math.hypot(run1, y1 - y0);
-    for (const s of [1, -1]) { const g = G.box(0.1, 0.12, ln); g.rotateX(s * ang); put(g, iron, r, DC - s * run1 / 2, (y0 + y1) / 2); }
+    for (const s of [1, -1]) { const g = G.box(0.1, 0.12, ln); g.rotateX(s * sd * ang); put(g, iron, r, DC - s * run1 / 2, (y0 + y1) / 2); }
     bx(iron, r, DC, (y0 + y1) / 2, 0.1, y1 - y0, 0.1);
   }
   // arcs de décharge entre colonnes (fer forgé)
@@ -182,9 +184,9 @@ export function buildQuai(k, signs, b, i, mats) {
   for (const [s, hh] of [[1, hi], [-1, ho]]) {
     const ang = Math.atan2(rise, hh), wd = Math.hypot(hh, rise) + 0.16;
     const cy = (eaveY + ridgeY) / 2, cd = dR - s * hh / 2;   // (cy, cd) : milieu de la sous-face
-    const slab = G.box(EL, 0.3, wd); slab.rotateX(s * ang); put(slab, roofM, EM, cd, cy + 0.15 / Math.cos(ang));
-    for (let r = ER + 1.0; r < 98 - 0.2; r += 2.0) { const bat = G.box(0.08, 0.06, wd); bat.rotateX(s * ang); put(bat, brass, r, cd, cy + 0.33 / Math.cos(ang)); }
-    for (let r = ER + 1.5; r < 98 - 1; r += 3.0) { const raf = G.box(0.06, 0.12, wd - 0.1); raf.rotateX(s * ang); put(raf, iron, r, cd, cy - 0.06); }
+    const slab = G.box(EL, 0.3, wd); slab.rotateX(s * sd * ang); put(slab, roofM, EM, cd, cy + 0.15 / Math.cos(ang));
+    for (let r = ER + 1.0; r < 98 - 0.2; r += 2.0) { const bat = G.box(0.08, 0.06, wd); bat.rotateX(s * sd * ang); put(bat, brass, r, cd, cy + 0.33 / Math.cos(ang)); }
+    for (let r = ER + 1.5; r < 98 - 1; r += 3.0) { const raf = G.box(0.06, 0.12, wd - 0.1); raf.rotateX(s * sd * ang); put(raf, iron, r, cd, cy - 0.06); }
     const eaveD = dR - s * hh;
     put(G.box(EL, 0.34, 0.07), accent, EM, eaveD, eaveY + 0.1); put(G.box(EL, 0.05, 0.1), brass, EM, eaveD, eaveY + 0.3);
   }
@@ -192,7 +194,7 @@ export function buildQuai(k, signs, b, i, mats) {
   // bandeau du nom du quai sur la bordure côté voie
   { const t = textSprite([b.name], { w: 1024, h: 200, bg: '#20160f', fg: b.open ? '#ffe9b8' : '#8a7a66', border: b.skyBot, font: 'bold 96px Georgia' });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.9), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }));
-    const [x, z] = P(EM, dEi - 0.08); m.position.set(x, eaveY - 0.45, z); m.rotation.y = a; m.userData.noCollide = true; signs.push(m);
+    const [x, z] = P(EM, dEi - 0.08); m.position.set(x, eaveY - 0.45, z); m.rotation.y = a + (sd < 0 ? PI : 0); m.userData.noCollide = true; signs.push(m);
     for (const r of [EM - 2.15, EM + 2.15]) bx(iron, r, dEi - 0.04, eaveY - 0.05, 0.05, 0.5, 0.05); }
   // lanternes suspendues au centre de chaque travée
   for (let n = 0; n < COLS.length - 1; n++) {

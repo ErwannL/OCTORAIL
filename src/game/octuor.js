@@ -49,7 +49,7 @@ export function createOctuor(ctx) {
     else { let far = null; for (const e of net.edges) if (e.biome === world) for (let k = 0; k < e.pts.length; k += 4) { const p = e.pts[k]; if (!far || Math.hypot(p.x, p.z) > Math.hypot(far.p.x, far.p.z)) far = { p, e, k }; }
       if (!far) return null; end = far.p; prev = far.e.pts[Math.max(0, far.k - 6)]; }
     const dx = end.x - prev.x, dz = end.z - prev.z, L = Math.hypot(dx, dz) || 1;
-    for (const side of [1, -1]) for (const d of [12, 16, 20]) { const x = end.x - dx / L * 10 + (dz / L) * d * side, z = end.z - dz / L * 10 - (dx / L) * d * side; if (!net.nearest(x, z, 8)) return new THREE.Vector3(x, terrain.heightAt(x, z), z); }
+    for (const side of [1, -1]) for (const d of [12, 16, 20]) { const x = end.x - dx / L * 10 + (dz / L) * d * side, z = end.z - dz / L * 10 - (dx / L) * d * side; if (!net.nearest(x, z, 11)) return new THREE.Vector3(x, terrain.heightAt(x, z), z); }
     return new THREE.Vector3(end.x + dz / L * 14, terrain.heightAt(end.x + dz / L * 14, end.z - dx / L * 14), end.z - dx / L * 14);
   }
 

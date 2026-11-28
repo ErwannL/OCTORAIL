@@ -687,7 +687,7 @@ function drawMap() {
   });
   for (const e of net.edges) {
     g.beginPath(); e.pts.forEach((p, k) => { const [x, y] = P(p.x, p.z); k ? g.lineTo(x, y) : g.moveTo(x, y); });
-    g.strokeStyle = e.kind === 'link' ? '#ffb347' : e.kind === 'ring' ? '#d4a54a' : '#f6e9d0'; g.lineWidth = e.kind === 'link' ? 3 : 4; g.stroke();
+    g.strokeStyle = e.kind === 'link' ? '#ffb347' : e.kind === 'ring' ? '#d4a54a' : e.kind === 'belt' ? '#ff6fd8' : e.kind === 'branch' ? '#9fd8ff' : '#f6e9d0'; g.lineWidth = e.kind === 'link' || e.kind === 'branch' ? 3 : 4; g.stroke(); // Grande Ceinture : rose ; raquettes / ballons / épis : bleu clair
   }
   const dot = (p, c, r = 7) => { const [x, y] = P(p.x, p.z); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = c; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 2; g.stroke(); };
   if (S.sheriff === 'ice') dot(gelure.iceBlockPos, '#8fe0ff', 6);

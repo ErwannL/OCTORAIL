@@ -20,7 +20,11 @@ const at = (i, r, side = 0) => {
 export const RING_R = 52;      // rayon de la boucle du Moyeu
 export const STUB_R = 54.5;    // bout de voie (butoir) du quai
 export const MERGE_R = 100;    // aiguillage où le raccord de l'anneau rejoint la voie du quai
-export const CONN_ARC = 22;    // distance (le long de l'anneau) entre l'aiguillage d'anneau et l'axe du quai
+export const CONN_ARC = 18;    // distance (le long de l'anneau) entre l'aiguillage d'anneau et l'axe du quai
+// Côté du raccord d'anneau (et donc du quai, de l'autre côté) : alterné d'un quai à l'autre. Un train qui entre sur l'anneau
+// depuis un monde pair tourne dans un sens et peut en ressortir vers les mondes impairs (et réciproquement) : plus de boucle
+// sans issue autour du Moyeu. +1 = raccord côté « + » (angle croissant), quai côté « - » ; -1 = symétrique.
+export const QSIDE = [1, -1, 1, -1, 1, -1, 1, -1];
 
 // Hermite cubique par morceaux : passe par les points de contrôle, tangentes imposées aux extrémités.
 function hermite(ctrl, tA, tB, k0, k1) {
@@ -133,7 +137,7 @@ export class Network {
 
   addEdge(a, b, pts, L, n, tA, tB, opts) {
     const A = this.nodes.get(a), B = this.nodes.get(b);
-    const e = { id: this.edges.length, a, b, pts, len: L, step: L / n, kind: opts.kind || 'main', biome: opts.biome ?? -1, brA: !!opts.brA, brB: !!opts.brB,
+    const e = { id: this.edges.length, a, b, pts, len: L, step: L / n, kind: opts.kind || 'main', biome: opts.biome ?? -1, brA: !!opts.brA, brB: !!opts.brB, late: !!opts.late,
       tA: new THREE.Vector3(tA.x, 0, tA.y).normalize(), tB: new THREE.Vector3(tB.x, 0, tB.y).normalize() };
     this.edges.push(e);
     A.edges.push(e.id); B.edges.push(e.id);
@@ -145,9 +149,9 @@ export class Network {
     const psi = i => -i * SECTOR; // angle polaire (x = cos, z = sin) de l'axe du monde i
     const ringP = (p, r = RING_R) => new THREE.Vector2(Math.cos(p) * r, Math.sin(p) * r);
     // --- Moyeu : anneau continu A_i -> A_{i+1} (cercle exact) ; A_i est l'aiguillage d'entrée du quai i
-    const dA = CONN_ARC / RING_R;
-    for (let i = 0; i < 8; i++) this.node(`A${i}`, ringP(psi(i) + dA), { kind: 'switch', world: i });
-    for (let i = 0; i < 8; i++) this.arc(`A${i}`, `A${(i + 1) % 8}`, RING_R, psi(i) + dA, psi(i + 1) + dA, { kind: 'ring' });
+    const dA = CONN_ARC / RING_R, pA = i => psi(i) + QSIDE[i % 8] * dA;
+    for (let i = 0; i < 8; i++) this.node(`A${i}`, ringP(pA(i)), { kind: 'switch', world: i });
+    for (let i = 0; i < 8; i++) this.arc(`A${i}`, `A${(i + 1) % 8}`, RING_R, pA(i), pA(i + 1), { kind: 'ring' });
     for (let i = 0; i < 8; i++) {
       const u = dirVec(i);
       this.node(`H${i}`, at(i, STUB_R), { kind: 'hub', world: i });      // butoir du quai
@@ -156,7 +160,7 @@ export class Network {
       this.edge(`H${i}`, `S${i}`, { tA: u, tB: u, straight: true, kind: 'main', biome: i });
       // raccord anneau -> voie du monde : tangent à l'anneau en A_i, tangent à l'axe du quai en S_i
       const ringT = this.edges.find(e => e.a === `A${i}` && e.kind === 'ring');
-      this.edge(`A${i}`, `S${i}`, { tA: new THREE.Vector2(ringT.tA.x, ringT.tA.z), tB: u, straight: true, kind: 'ring', k: 1.15, brA: true, brB: true });
+      this.edge(`A${i}`, `S${i}`, { tA: new THREE.Vector2(ringT.tA.x, ringT.tA.z).multiplyScalar(QSIDE[i]), tB: u, straight: true, kind: 'ring', k0: 1.7, k1: 0.6, brA: true, brB: true });
     }
     // --- voies des deux mondes ouverts : S -> J -> K -> T ; J et K sont des aiguillages (raccords labyrinthe)
     const R = { 4: { J: 520, K: 1200 }, 5: { J: 850, K: 980 } };
@@ -182,6 +186,11 @@ export class Network {
   split(e, r, id, meta) {
     let k = 1, bd = 1e9;
     for (let j = 1; j < e.pts.length - 1; j++) { const d = Math.abs(Math.hypot(e.pts[j].x, e.pts[j].z) - r); if (d < bd) { bd = d; k = j; } }
+    return this.splitK(e, k, id, meta);
+  }
+  // idem, à l'échantillon k (arêtes non radiales : liaisons)
+  splitK(e, k, id, meta) {
+    const ch = (this.chainOf ||= new Map()).get(e.id) || [e.id];
     const P = e.pts, t = new THREE.Vector2(P[k + 1].x - P[k - 1].x, P[k + 1].z - P[k - 1].z).normalize();
     this.node(id, new THREE.Vector2(P[k].x, P[k].z), meta);
     const B = this.nodes.get(e.b), tail = P.slice(k).map(v => v.clone()), oldB = e.b, tB = e.tB.clone();
@@ -189,6 +198,7 @@ export class Network {
     B.edges.splice(B.edges.indexOf(e.id), 1);
     this.nodes.get(id).edges.push(e.id);
     const e2 = this.addEdge(id, oldB, tail, (tail.length - 1) * e.step, tail.length - 1, t, new THREE.Vector2(tB.x, tB.z), { kind: e.kind, biome: e.biome });
+    ch.splice(ch.indexOf(e.id) + 1, 0, e2.id); this.chainOf.set(e.id, ch); this.chainOf.set(e2.id, ch); // voie d'origine coupée : profil en long traité d'un seul tenant
     return { node: this.nodes.get(id), t, e1: e, e2 };
   }
 
@@ -272,19 +282,44 @@ export class Network {
       const l = this.split(mainE(`U${i}`, `V${i}`), 1060, `L${i}`, { kind: 'junction', world: i });
       this.pathEdge(`O${i}`, `L${i}`, dubins(o.node.p, hd(o.t), l.node.p, hd(l.t) + Math.PI, 64, 1, -1), { biome: i, kind: 'branch', brA: true, brB: true });
     }
-    // Ceinture : V_i (sortie entrante côté -) -> L_{i+1} (arrivée sortante côté +), par un point de passage tangent au cercle r = RB
-    for (const i of NEW) {
-      const j = (i + 1) % 8; if (!NEW.includes(j)) continue;
-      const pV = this.nodes.get(`V${i}`).p, pL = this.nodes.get(`L${j}`).p, hV = hd(mainOut(`V${i}`)) + Math.PI, hL = hd(mainOut(`L${j}`));
-      const am = -(i + 0.5) * SECTOR, RB = 1040, M = V(Math.cos(am) * RB, Math.sin(am) * RB), hM = am - Math.PI / 2; // sens horaire (vers i+1)
+    // --- mondes historiques (géométrie de fin de ligne figée : ville + piédestal en T4, tsunami + bloc de glace sur K5 -> T5)
+    // Western : raquette O4 -> N4 (côté +) avant la ville ; départ de Ceinture V4 (côté -, entrant) vers la Gelure.
+    {
+      const o = this.split(mainE('N4', 'K4'), 1150, 'O4', { kind: 'junction', world: 4 }), n4 = this.nodes.get('N4');
+      const tN = mainOut('N4');
+      this.pathEdge('O4', 'N4', dubins(o.node.p, hd(o.t), n4.p, hd(tN) + Math.PI, 62, 1, -1), { biome: 4, kind: 'branch', brA: true, brB: true });
+      this.split(mainE('Y4', 'N4'), 945, 'V4', { kind: 'junction', world: 4 });
+    }
+    // Gelure : raquette sur la liaison K5 -> K4 (côté du Moyeu) : on y fait demi-tour sans toucher au terminus ; départ V5 (côté -, entrant).
+    {
+      const lk = mainE('K5', 'K4'), n = lk.pts.length, ka = Math.round(n * 0.34), kb = Math.round(n * 0.62);
+      const b = this.splitK(lk, kb, 'O5', { kind: 'junction', world: 5 }), a = this.splitK(lk, ka, 'L5', { kind: 'junction', world: 5 });
+      const P = b.node.p, sg = Math.sign(nrmH(hd(b.t)).dot(P.clone().negate())) || 1;
+      this.pathEdge('O5', 'L5', dubins(b.node.p, hd(b.t), a.node.p, hd(a.t) + Math.PI, 62, sg, -sg), { biome: 5, kind: 'branch', brA: true, brB: true });
+      this.split(mainE('R5', 'J5'), 790, 'V5', { kind: 'junction', world: 5 });
+    }
+    // arrivées de Ceinture des mondes 4 et 5 : raccord sur les liaisons existantes Q3 -> N4 et J4 -> J5 (aiguillage Z, sens sortant)
+    const onLink = (a, b, f, id, w) => { const e = mainE(a, b); return this.splitK(e, Math.round(e.pts.length * f), id, { kind: 'junction', world: w }); };
+    onLink('Q3', 'N4', 0.75, 'Z4', 4); onLink('J4', 'J5', 0.7, 'Z5', 5);
+    // Ceinture : V_i (sortie entrante côté -) -> arrivée sortante dans le monde i+1, par un point de passage M tangent au cercle r = RB
+    const arrive = { 0: 'L1', 1: 'L2', 2: 'L3', 3: 'Z4', 4: 'Z5', 5: 'L6', 6: 'L7', 7: 'L0' };
+    const RBw = { 2: [800, 0.55], 4: [880, 0.5], 7: [1150, 0.3] }, PRE = { 3: [200, 100, 0.7] };
+    for (let i = 0; i < 8; i++) {
+      const dst = arrive[i], nd = this.nodes.get(dst), pV = this.nodes.get(`V${i}`).p, pL = nd.p, hV = hd(mainOut(`V${i}`)) + Math.PI;
+      const eIn = this.edges[nd.edges.find(x => this.edges[x].b === dst && this.edges[x].kind !== 'branch')], hL = hd(V(eIn.tB.x, eIn.tB.z));
+      const [RB, f] = RBw[i] || [1040, 0.5], am = -(i + f) * SECTOR;
+      let M = V(Math.cos(am) * RB, Math.sin(am) * RB), hM = am - Math.PI / 2; // sens horaire (vers i+1)
+      const pre = PRE[i];
+      if (pre) { const tL = V(Math.cos(hL), Math.sin(hL)), nO = nrmH(hL).multiplyScalar(Math.sign(nrmH(hL).dot(pL)) || 1); M = pL.clone().addScaledVector(tL, -pre[0]).addScaledVector(nO, pre[1]); hM = hL + (pre[2] || 0) * Math.sign(nrmH(hL).dot(pL)); } // passage en amont de l'arrivée, côté extérieur
       const p1 = dubinsBest(pV, hV, M, hM, 70), p2 = dubinsBest(M, hM, pL, hL, 70);
-      this.pathEdge(`V${i}`, `L${j}`, [...p1, ...p2.slice(1)], { biome: -1, kind: 'belt', brA: true, brB: true });
+      this.pathEdge(`V${i}`, dst, [...p1, ...p2.slice(1)], { biome: -1, kind: 'belt', brA: true, brB: true });
     }
   }
   // arête depuis une polyligne dense (géométrie déjà exacte)
   pathEdge(a, b, dense, opts) {
-    const { pts, L, n } = respace(dense);
-    const tA = V2(pts[1].x - pts[0].x, pts[1].z - pts[0].z).normalize(), tB = V2(pts[n].x - pts[n - 1].x, pts[n].z - pts[n - 1].z).normalize();
+    const { pts, L, n } = respace(dense); opts = { ...opts, late: true }; // « late » : raccord ajouté, qui épouse la hauteur de la ligne existante
+    const d = dense, m = d.length - 1; // caps pris sur la polyligne fine (pas 0,5 m) : continuité aux noeuds
+    const tA = V2(d[1].x - d[0].x, d[1].z - d[0].z).normalize(), tB = V2(d[m].x - d[m - 1].x, d[m].z - d[m - 1].z).normalize();
     return this.addEdge(a, b, pts, L, n, tA, tB, opts);
   }
   // re-trace la géométrie d'une arête existante (mêmes noeuds) avec de nouveaux points de passage
@@ -308,7 +343,8 @@ export class Network {
     // raccorder les noeuds (même hauteur aux extrémités, pente nulle au noeud)
     for (const n of this.nodes.values()) {
       let s = 0, c = 0;
-      for (const id of n.edges) { const e = this.edges[id]; const p = e.a === n.id ? e.pts[0] : e.pts[e.pts.length - 1]; s += p.y; c++; }
+      const auth = n.edges.some(id => !this.edges[id].late) ? n.edges.filter(id => !this.edges[id].late) : n.edges; // la ligne existante fait foi
+      for (const id of auth) { const e = this.edges[id]; const p = e.a === n.id ? e.pts[0] : e.pts[e.pts.length - 1]; s += p.y; c++; }
       n.y = s / c;
       for (const id of n.edges) {
         const e = this.edges[id], first = e.a === n.id;
@@ -320,7 +356,19 @@ export class Network {
         }
       }
     }
-    this.limitGrades();
+    this.limitGrades(0.10, 0.07, 'base');
+    // noeuds intérieurs d'une voie coupée : la rampe a pu les déplacer -> hauteur du noeud + raccords recalés
+    for (const n of this.nodes.values()) {
+      const auth = n.edges.filter(id => !this.edges[id].late); if (!auth.length) continue;
+      let s = 0; for (const id of auth) { const e = this.edges[id]; s += (e.a === n.id ? e.pts[0] : e.pts[e.pts.length - 1]).y; }
+      const ny = s / auth.length; if (Math.abs(ny - n.y) < 0.01) continue;
+      for (const id of n.edges) { const e = this.edges[id], first = e.a === n.id, len = e.pts.length, dy = ny - (first ? e.pts[0] : e.pts[len - 1]).y, span = Math.min(30, len);
+        for (let k = 0; k < span; k++) { const t = k / span, w = 1 - t * t * (3 - 2 * t); e.pts[first ? k : len - 1 - k].y += dy * w; } }
+      n.y = ny;
+    }
+    this.harmonize();
+    this.limitGrades(0.10, 0.07, 'late'); // raccords seuls (extrémités fixes) : rampes résiduelles des recalages
+    this.harmonize();
     this.computeTangents();
     this.buildIndex();
   }
@@ -328,12 +376,16 @@ export class Network {
   // Rampes trop raides (> 10 %) : profil ramené vers ~7 % (moyenne des enveloppes déblai / remblai à pente bornée),
   // extrémités inchangées (raccord aux noeuds). Le terrain suit le ballast (terrain.shapeAt), donc rien à reprendre ailleurs.
   // Voies du Western / de la Gelure (tsunami, ville) exclues : leurs hauteurs sont calibrées pour la vague.
-  limitGrades(maxG = 0.10, target = 0.07) {
-    const keep = new Set(['K5-T5', 'K5-K4', 'J4-J5', 'K4-T4']);
-    for (const e of this.edges) {
+  limitGrades(maxG = 0.10, target = 0.07, only = null) {
+    const keep = new Set(['K5-T5', 'K5-K4', 'J4-J5', 'K4-T4', 'K5-L5', 'L5-O5', 'O5-K4', 'J4-Z5', 'Z5-J5']);
+    // une voie d'origine coupée par des aiguillages (chaîne d'arêtes) est traitée d'un seul tenant
+    const done = new Set(), units = [];
+    for (const e of this.edges) { if (done.has(e.id)) continue; const ch = this.chainOf?.get(e.id) || [e.id]; ch.forEach(i => done.add(i)); units.push(ch.map(i => this.edges[i])); }
+    for (const U of units) {
+      const e = { a: U[0].a, b: U[U.length - 1].b, step: U[0].step }; if (only && (only === 'late') !== U[0].late) continue;
       if (keep.has(e.a + '-' + e.b) || keep.has(e.b + '-' + e.a)) continue;
       if ([e.a, e.b].some(n => n === 'Q1') || (e.a === 'P1' && e.b !== 'S1') || (e.b === 'P1' && e.a !== 'S1')) continue; // faisceau P1/Q1 : voies parallèles/croisées, profil d'origine conservé (dégagement)
-      const P = e.pts, n = P.length; if (n < 12) continue;
+      const P = U.length === 1 ? U[0].pts : U.flatMap((x, j) => j ? x.pts.slice(1) : x.pts), n = P.length; if (n < 12) continue;
       const W = 5, grade = () => { let g = 0; for (let k = W; k < n; k++) g = Math.max(g, Math.abs(P[k].y - P[k - W].y) / (W * e.step)); return g; };
       if (grade() <= maxG) continue;
       const y = P.map(p => p.y), d = target * e.step, lo = y.slice(), hi = y.slice();
@@ -341,6 +393,29 @@ export class Network {
       for (let k = n - 2; k >= 0; k--) { lo[k] = Math.min(lo[k], lo[k + 1] + d); hi[k] = Math.max(hi[k], hi[k + 1] - d); }
       const z = lo.map((v, k) => (v + hi[k]) / 2), d0 = y[0] - z[0], d1 = y[n - 1] - z[n - 1];
       for (let k = 0; k < n; k++) { const t = k / (n - 1); P[k].y = z[k] + d0 * (1 - t) + d1 * t; }
+      for (let j = 1; j < U.length; j++) U[j].pts[0].y = U[j - 1].pts[U[j - 1].pts.length - 1].y; // jointures (points dupliqués)
+    }
+  }
+
+  // Raccords ajoutés (late) : là où ils longent de près une voie existante (approche d'aiguillage), même hauteur qu'elle —
+  // sinon le talus de l'une passe au-dessus des rails de l'autre.
+  harmonize() {
+    const C = 8, grid = new Map(), key = (x, z) => `${Math.floor(x / C)},${Math.floor(z / C)}`;
+    for (const e of this.edges) if (!e.late) e.pts.forEach(p => { const k = key(p.x, p.z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(p); });
+    for (const e of this.edges) {
+      if (!e.late) continue;
+      const tgt = e.pts.map(p => {
+        let best = null, bd = 64; const cx = Math.floor(p.x / C), cz = Math.floor(p.z / C);
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of grid.get(`${cx + i},${cz + j}`) || []) { const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (d < bd) { bd = d; best = q; } }
+        if (!best) return null; const d = Math.sqrt(bd), w = d < 4 ? 1 : 1 - (d - 4) / 4; return [best.y, w];
+      });
+      // écart à rattraper, prolongé en s'amortissant (15 échantillons) puis lissé : aucune marche
+      const n = e.pts.length, raw = tgt.map((t, k) => t ? (t[0] - e.pts[k].y) * t[1] : null), dl = new Array(n).fill(0), F = 15;
+      for (let k = 0; k < n; k++) { let best = 0, bw = 0; for (let j = -F; j <= F; j++) { const r = raw[k + j]; if (r == null) continue; const w = 1 - Math.abs(j) / F; if (w > bw) { bw = w; best = r * w; } } dl[k] = best; }
+      for (let k = 0; k < n; k++) { let s = 0, c = 0; for (let j = -4; j <= 4; j++) if (k + j >= 0 && k + j < n) { s += dl[k + j]; c++; } e.pts[k].y += s / c; }
+      // extrémités recollées à la hauteur exacte des noeuds
+      for (const first of [true, false]) { const nd = this.nodes.get(first ? e.a : e.b); if (nd.y === undefined) continue; const dy = nd.y - e.pts[first ? 0 : n - 1].y, span = Math.min(20, n);
+        for (let k = 0; k < span; k++) { const t = k / span; e.pts[first ? k : n - 1 - k].y += dy * (1 - t * t * (3 - 2 * t)); } }
     }
   }
 

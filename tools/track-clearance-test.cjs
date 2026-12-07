@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 320, height: 200 } }); p.setDefaultTimeout(600000);
   await p.goto('http://localhost:8787/?debug', { waitUntil: 'load', timeout: 180000 });
-  await p.waitForFunction(() => window.__oct && __oct.VOX && __oct.VOX.H, null, { timeout: 300000 });
+  await p.waitForFunction(() => window.__oct && __oct.VOX && __oct.VOX.ready, null, { timeout: 300000 });
   console.log(JSON.stringify(await p.evaluate(() => { const o = __oct, T = o.THREE, out = [];
     const rc = new T.Raycaster(); const objs = []; o.scene.traverse(m => { if (m.isMesh && !m.userData.noCollide) objs.push(m); });
     for (const e of o.net.edges) for (let k = 0; k < e.pts.length; k += 2) { const q = e.pts[k]; if (!o.VOX.solid(q.x, q.z, q.y + 0.9, q.y + 4, 1.2)) continue;

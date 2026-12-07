@@ -1,6 +1,10 @@
 import { actionLabel, keyLabel } from '../game/settings.js';
 import { t } from '../i18n.js';
 const $ = id => document.getElementById(id);
+// écrit une propriété (texte ou style) seulement si elle a changé : le HUD est mis à jour à chaque image,
+// et chaque écriture DOM inutile relance un recalcul de style
+function put(id, prop, v) { const e = $(id), c = e._c || (e._c = {}); if (c[prop] === v) return; c[prop] = v; if (prop === 'text') e.textContent = v; else e.style[prop] = v; }
+const pct = v => (Math.round(v * 10) / 10) + '%';
 
 export class UI {
   constructor(audio) {
@@ -12,7 +16,7 @@ export class UI {
   show(id, on = true) { $(id).classList.toggle('hidden', !on); }
   set(id, html) { $(id).innerHTML = html; }
 
-  credits(v, bump) { $('cr').textContent = Math.floor(v); if (bump) { const c = $('credits'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); } }
+  credits(v, bump) { const n = Math.floor(v); if (this._cr !== n) { this._cr = n; $('cr').textContent = n; } if (bump) { const c = $('credits'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); } }
   world(name, color) { const w = $('world-name'); if (w.dataset.n !== name) { w.dataset.n = name; w.textContent = name; w.style.color = color; } }
   objective(html) { html = this.kt(html); const o = $('obj-text'); if (o.dataset.h !== html) { o.dataset.h = html; o.innerHTML = html; o.classList.remove('flash'); void o.offsetWidth; o.classList.add('flash'); } }
   // Remplace les jetons [E] [F] [H] [M] [Échap] par la touche réellement assignée
@@ -23,7 +27,7 @@ export class UI {
   }
   // Appelé quand les touches changent : réécrit les libellés statiques
   setKeys(keys) {
-    this.keys = keys; const L = a => actionLabel(keys, a);
+    this.keys = keys; this._ckFor = null; const L = a => actionLabel(keys, a); // invalide le cache des libellés de cabine
     const mvk = i => ['forward', 'left', 'back', 'right'].map(a => keyLabel((keys[a] || [])[i] || (keys[a] || [])[0])).join('');
     const mv = [...new Set([mvk(0), mvk(1)])].join(' / ');
     $('d-next').textContent = t('ui.dnext', { k: L('interact') });
@@ -65,30 +69,31 @@ export class UI {
   train(tr, cab) {
     this.show('train-panel', !!cab);
     if (!cab) return;
-    $('loco-name').textContent = tr.def.name + (tr.wagons.length ? t(tr.wagons.length > 1 ? 'hud.wagonsPl' : 'hud.wagons', { n: tr.wagons.length }) : '');
+    const nw = tr.wagons.length; if (this._ln !== tr.def.name + nw) { this._ln = tr.def.name + nw; $('loco-name').textContent = tr.def.name + (nw ? t(nw > 1 ? 'hud.wagonsPl' : 'hud.wagons', { n: nw }) : ''); }
     const kmh = Math.abs(tr.speed) * 3.6;
-    $('speed').textContent = Math.round(kmh) + (tr.speed < -0.1 ? ' ◂' : '');
-    $('speed-arc').style.strokeDashoffset = 126 - 126 * Math.min(1, Math.abs(tr.speed) / tr.def.maxSpeed);
+    put('speed', 'text', Math.round(kmh) + (tr.speed < -0.1 ? ' ◂' : ''));
+    put('speed-arc', 'strokeDashoffset', (126 - 126 * Math.min(1, Math.abs(tr.speed) / tr.def.maxSpeed)).toFixed(1));
     const steam = tr.kind === 'vapeur';
-    for (const id of ['b-press', 'b-coal', 'b-water']) $(id).parentElement.parentElement.style.display = steam ? '' : 'none';
-    $('pump-row').style.display = steam ? 'none' : '';
-    $('b-press').style.width = tr.pressure + '%'; $('b-coal').style.width = (tr.coal / tr.maxCoal * 100) + '%'; $('b-water').style.width = (tr.water / tr.maxWater * 100) + '%';
-    $('b-pump').style.width = ((tr.pumpPower || 0) * 100) + '%';
+    if (this._steam !== steam) { this._steam = steam; for (const id of ['b-press', 'b-coal', 'b-water']) $(id).parentElement.parentElement.style.display = steam ? '' : 'none'; $('pump-row').style.display = steam ? 'none' : ''; }
+    if (steam) { put('b-press', 'width', pct(tr.pressure)); put('b-coal', 'width', pct(tr.coal / tr.maxCoal * 100)); put('b-water', 'width', pct(tr.water / tr.maxWater * 100)); }
+    else put('b-pump', 'width', pct((tr.pumpPower || 0) * 100));
     const ex = tr.upcomingExits();
-    $('switch').style.opacity = ex.length > 1 ? 1 : 0.45;
+    put('switch', 'opacity', ex.length > 1 ? '1' : '0.45');
     const swT = tr.switchText ? tr.switchText() : (tr.pref === 0 ? t('hud.straight') : t('hud.branch'));
-    $('sw').textContent = swT;
-    $('sw').style.color = swT === t('hud.straight') ? 'var(--good)' : 'var(--warn)';
-    $('next-node').textContent = ex.length > 1 ? t('hud.switchIn', { d: Math.round(tr.distToNode()) }) : (ex.length === 0 ? t('hud.bufferIn', { d: Math.round(tr.distToNode()) }) : '');
+    put('sw', 'text', swT);
+    put('sw', 'color', swT === t('hud.straight') ? 'var(--good)' : 'var(--warn)');
+    put('next-node', 'text', ex.length > 1 ? t('hud.switchIn', { d: Math.round(tr.distToNode()) }) : (ex.length === 0 ? t('hud.bufferIn', { d: Math.round(tr.distToNode()) }) : ''));
+    if (this._ckFor === this.keys && this._ckSteam === steam) { put('sw-keys', 'text', this._swk); return; } // libellés des touches : recalculés seulement si les touches changent
+    this._ckFor = this.keys; this._ckSteam = steam;
     const k = this.keys, L = (a, all) => actionLabel(k, a, all), K = t => `<kbd>${t}</kbd>`;
     const ck = steam
       ? t('hud.cabSteam', { fw: K(L('forward', true)), bk: K(L('back')), jump: K(L('jump')), action: K(L('action')), whistle: K(L('whistle')), interact: K(L('interact')) })
       : t('hud.cabDraisine', { fw: K(L('forward', true)), bk: K(L('back')), action: K(L('action')), jump: K(L('jump')), left: K(L('left')), right: K(L('right')), whistle: K(L('whistle')), interact: K(L('interact')) });
     if ($('cab-keys').dataset.h !== ck) { $('cab-keys').dataset.h = ck; $('cab-keys').innerHTML = ck; }
-    $('sw-keys').textContent = `(${L('left')} / ${L('right')})`;
+    this._swk = `(${L('left')} / ${L('right')})`; put('sw-keys', 'text', this._swk);
   }
-  oxy(v, visible, msg) { this.show('oxy', visible); $('b-oxy').style.width = v + '%'; $('oxy').classList.toggle('low', v < 30); $('oxy-msg').textContent = msg || ''; }
-  temp(v, visible) { this.show('temp', visible); $('b-temp').style.width = v + '%'; $('temp').classList.toggle('cold', v < 30); }
+  oxy(v, visible, msg) { this.show('oxy', visible); if (!visible) return; put('b-oxy', 'width', pct(v)); $('oxy').classList.toggle('low', v < 30); put('oxy-msg', 'text', msg || ''); }
+  temp(v, visible) { this.show('temp', visible); if (!visible) return; put('b-temp', 'width', pct(v)); $('temp').classList.toggle('cold', v < 30); }
   bag(items, max) { $('bag').innerHTML = Array.from({ length: max }, (_, i) => `<div class="slot">${items[i] ? items[i].icon : ''}</div>`).join(''); }
   players(list) { $('players').innerHTML = list.map(p => `<span><i style="background:${p.color}"></i>${p.name}</span>`).join(''); }
 

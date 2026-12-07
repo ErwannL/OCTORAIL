@@ -6,7 +6,8 @@ export class Input {
     // Touches : on enregistre le code physique ET la lettre réellement imprimée (AZERTY/QWERTY sans réglage).
     const press = (code) => { if (!this.keys.has(code)) this.pressed.add(code); this.keys.add(code); };
     addEventListener('keydown', e => {
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      // champs de saisie de texte seulement : un curseur ou une case à cocher du menu garde Échap / P actifs
+      const tg = e.target; if (tg && (tg.tagName === 'TEXTAREA' || (tg.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button'].includes(tg.type)))) return;
       const list = [e.code];
       if (e.key && e.key.length === 1 && /[a-z]/i.test(e.key)) list.push('Key' + e.key.toUpperCase());
       this.derived.set(e.code, list);
@@ -14,8 +15,8 @@ export class Input {
         e.preventDefault(); const f = this.capture; this.capture = null;
         f(list[list.length - 1]); return;
       }
+      if (e.key === '?') { e.preventDefault(); this.pressed.add('Help'); return; } // « ? » (Maj+, en AZERTY = touche physique M) n'ouvre pas la carte
       for (const c of list) press(c);
-      if (e.key === '?') { e.preventDefault(); this.pressed.add('Help'); }
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'F1'].includes(e.code)) e.preventDefault();
     });
     addEventListener('keyup', e => { for (const c of this.derived.get(e.code) || [e.code]) this.keys.delete(c); this.keys.delete(e.code); });

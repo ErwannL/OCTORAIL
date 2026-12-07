@@ -148,8 +148,9 @@ buildTrackside(scene, net, terrain); buildTrestles(scene, net, terrain);
 // les six mondes rallumés (un module par monde, voir src/world/worlds/)
 const worldMods = [];
 for (const [n, f] of Object.entries({ colosse: W_colosse, neon: W_neon, archipel: W_archipel, chrono: W_chrono, fonderie: W_fonderie, entrailles: W_entrailles })) { const before = new Set(scene.children); try { worldMods.push(f(scene, terrain, net, { BIOMES, get sparks() { return sparks; }, get smoke() { return smoke; }, get steam() { return steam; }, get audio() { return audio; }, get ui() { return ui; }, get player() { return player; }, get train() { return train; }, get input() { return input; }, get S() { return S; } } /* getters : à lire dans update() seulement */)); } catch (e) { console.error('Monde', n, e); }
-  // instances animées des mondes : jamais découpées/masquées par le culler (sinon elles disparaissent en bougeant)
-  for (const c of scene.children) if (!before.has(c)) c.traverse(o => { o.userData.world = n; if (o.isInstancedMesh) { o.userData.noCull = true; o.userData.noChunk = true; if (!o.boundingSphere) o.computeBoundingSphere(); if (o.boundingSphere) o.boundingSphere.radius += 30; } }); }
+  // instances des mondes : jamais découpées (les modules gardent leurs références) ; celles qui bougent sont repérées
+  // plus bas (même détection que la collision) et suivies par le culler avec une sphère englobante recalculée
+  for (const c of scene.children) if (!before.has(c)) c.traverse(o => { o.userData.world = n; if (o.isInstancedMesh) o.userData.noChunk = true; }); }
 // l'Octuor : 7 gardiens égarés (+ SHÉRIF-7 géré par la quête historique)
 let octuor = null;
 setTimeout(() => { try { octuor = createOctuor({ scene, terrain, net, BIOMES, ui, audio, sparks, steam, S: () => S, push: () => pushShared(), train: () => train, sheriffHome: () => S.sheriff === 'home', camPos: () => camera.position }); window.__octuor = octuor; } catch (e) { console.error('Octuor', e); } }, 0);
@@ -241,9 +242,10 @@ const collExclude = new Set();
   scene.updateMatrixWorld(true);
   const snap = new Map();
   const isnap = new Map();
-  scene.traverse(o => { if (o.isMesh) snap.set(o, o.matrixWorld.clone()); if (o.isInstancedMesh) isnap.set(o, o.instanceMatrix.array.slice()); });
+  const vsnap = new Map(); // versions des tampons d'instances : un module qui les réécrit (même à l'identique) les anime
+  scene.traverse(o => { if (o.isMesh) snap.set(o, o.matrixWorld.clone()); if (o.isInstancedMesh) { isnap.set(o, o.instanceMatrix.array.slice()); vsnap.set(o, o.instanceMatrix.version + ':' + (o.instanceColor?.version ?? -1) + ':' + o.count); } });
   const far = new THREE.Vector3(1e5, 0, 1e5);
-  for (const tt of [37, 81]) { westDecor.update(0.7, tt); gelDecor.update(0.7, tt); birds.update(0.7, tt); flags.update(tt, far); life.update(0.7, tt, far); }
+  for (const tt of [37, 81]) { westDecor.update(0.7, tt); gelDecor.update(0.7, tt); birds.update(0.7, tt); flags.update(tt, far); life.update(0.7, tt, null); } // (life : null = pas de joueur, tout bouge -> repéré comme mobile)
   // mondes rallumés + dragons : on les anime aussi (caméra posée au centre de chaque monde pour lever leurs limites de distance)
   { const WI = [0, 1, 2, 3, 6, 7];
     for (const tt of [11, 37, 81]) worldMods.forEach((w, k) => { const a = WI[k] * Math.PI / 4, c = new THREE.Vector3(Math.cos(a) * 700, 30, -Math.sin(a) * 700); try { w.update?.(0.7, tt, c); } catch {} try { w.update?.(0.7, tt, new THREE.Vector3(0, 30, 0)); } catch {} });
@@ -256,9 +258,17 @@ const collExclude = new Set();
       for (let i = 0; i < b.length; i++) if (a[i] !== b[i]) mv.add(i >> 4);
       if (mv.size) { if (mv.size > o.count * 0.5) exclude.add(o); else o.userData.movingInst = mv; } }
     if (o.isSkinnedMesh) exclude.add(o); });
+  // masquage par distance : les instances animées des mondes ont une sphère englobante suivie (sinon elles disparaissent en bougeant)
+  // les autres (rochers, arbres, maisons… jamais retouchés) sont découpés en blocs spatiaux comme le reste du décor
+  { const anim = [], still = [];
+    scene.traverse(o => { if (!o.isInstancedMesh || !o.userData.world) return;
+      if (exclude.has(o) || o.userData.movingInst || o.userData.noCull || !o.frustumCulled) anim.push(o); // (frustumCulled=false : le module place ses instances à la volée, ex. échos de Chrono)
+      else if (vsnap.get(o) === o.instanceMatrix.version + ':' + (o.instanceColor?.version ?? -1) + ':' + o.count) still.push(o); });
+    for (const o of anim) culler.setAnimated(o);
+    culler.rechunk(still); scene.updateMatrixWorld(true); }
   VOX.groundY = (x, z) => terrain.heightAt(x, z); // échantillonnage fin des gros modèles fusionnés près du sol
-  VOX.build(scene, exclude);
-  console.log(`Collision géométrique : ${VOX.meshes} modèles, ${VOX.count} colonnes, ${VOX.points} points, ${VOX.ms} ms`);
+  VOX.terrainGrid = terrain.grid; // (même hauteur, côté worker)
+  VOX.build(scene, exclude); // calcul dans un Web Worker : le Moyeu d'abord, puis les mondes (voir world/voxcol.js)
 }
 
 // ------------------------------------------------------------------ Systèmes
@@ -328,7 +338,7 @@ function renderHints() {
 let meltProgress = 0, coldFaint = false, questGuard = false, phenoK = 0, lastFog = 1;
 
 // ------------------------------------------------------------------ Écran titre
-const BUILD = 'v44';
+const BUILD = 'v45';
 // --- mise à jour obligatoire (OCTORAIL.exe) : fenêtre aux couleurs du jeu, au-dessus de l'écran titre
 (function updateGate() {
   fetch('/update/info').then(r => r.ok ? r.json() : null).then(u => {
@@ -368,6 +378,8 @@ const BUILD = 'v44';
         ui.toast(t('mp.room', { room: w.room, n: w.others.length + 1 }));
       } else ui.toast(host ? t('mp.noHost', { host }) : t('mp.noServer'));
     }
+    // collision du Moyeu (calculée en tâche de fond pendant l'écran titre) : on ne lâche pas le joueur avant
+    if (VOX.level < 1) { ui.toast(t('vox.wait')); await VOX.whenLevel(1); }
     start();
   };
   document.getElementById('play-solo').onclick = () => go(null);
@@ -395,7 +407,7 @@ const BUILD = 'v44';
       .catch(() => { document.getElementById('my-ips').textContent = t('mp.launchExe'); document.getElementById('play-mp').disabled = true; }); }
   const qs = document.getElementById('quality'); qs.value = qName;
   qs.onchange = () => { SET.quality = qs.value; saveSettings(SET); location.reload(); };
-  document.getElementById('reset').onclick = () => { clearState(); S = loadState(); ui.toast(t('save.cleared')); };
+  document.getElementById('reset').onclick = () => { clearState(); try { localStorage.removeItem(INV_KEY); } catch {} S = loadState(); ui.toast(t('save.cleared')); };
   document.getElementById('end-continue').onclick = () => { ui.show('endcard', false); input.wantLock = true; };
 })();
 
@@ -408,6 +420,7 @@ function start() {
   train = new Train(net, scene, { loco: S.owned.vapeur ? 'vapeur' : 'draisine', wagons: wagonList(), tint: TRAIN_TINTS[me.slot % 8], startNode });
   if (S.owned.vapeur) { train.coal = 20; train.water = 60; }
   if (S.owned.sac) player.bagMax = 8;
+  restoreInventory();
   if (S.sheriff === 'carried' && S.carrier !== (netc.id ?? 'me') && S.carrier !== 'me' && !remotes.has(S.carrier)) S.carrier = netc.id ?? 'me'; // porteur disparu (rechargement)
   // spawn à côté des capsules
   // chaque passager a SA capsule cryo (une par joueur) : il y apparaît puis en est expulsé
@@ -503,6 +516,8 @@ addEventListener('keydown', e => {
 }, true);
 tabEl.addEventListener('click', e => { if (e.target.classList.contains('close')) tabOpen(false); });
 netc.on('leave', m => { const r = remotes.get(m.id); if (!r) return; remotes.delete(m.id);
+  // le porteur du Shérif part : il saute dans le train du joueur restant d'identifiant le plus petit (même choix chez tous)
+  if (S.sheriff === 'carried' && S.carrier === m.id) { const ids = [netc.id, ...remotes.keys()].filter(x => x != null).map(String).sort(); if (ids[0] === String(netc.id)) { S.carrier = netc.id; pushShared(); ui.toast(t('sh.jump'), true); } }
   beamFx(r.avatar.position.clone().setY(r.avatar.position.y - 0.2), r.color, 1); departures.push({ avatar: r.avatar, train: r.train, t: 0, y0: r.avatar.position.y });
   ui.toast(t('mp.left', { color: r.color, name: r.name })); updatePlayersList(); });
 netc.on('state', m => { const r = remotes.get(m.id); if (!r) return; if (!r.state && r.fresh) { r.fresh = false; beamFx(podPos(r.slot), r.color, -1, 1.4); } r.state = m.s; r.newState = true; });
@@ -520,6 +535,22 @@ netc.on('event', m => {
   if (m.e === 'whistle') audio.whistle(1.2, r.train.head, 0.3);
 });
 function pushShared() { saveState(S); netc.send({ t: 'shared', shared: S }); }
+// Inventaire PERSONNEL (sac, wagon de stockage, charbon/eau) : sauvegardé à part, jamais partagé en multijoueur.
+// Avant : quitter avec un sac plein perdait le butin. Sauvé à la fermeture, au retour au titre et toutes les 10 s.
+const INV_KEY = 'octorail-inv-v1';
+function saveInventory() {
+  if (!started || !player || !train) return;
+  try { localStorage.setItem(INV_KEY, JSON.stringify({ bag: player.bag, storage: train.storage || [], coal: train.coal, water: train.water, v: S.owned.vapeur ? 1 : 0 })); } catch {}
+}
+function restoreInventory() {
+  let I = null; try { I = JSON.parse(localStorage.getItem(INV_KEY) || 'null'); } catch {}
+  if (!I || !S.introDone) return; // nouvelle partie (sauvegarde effacée) : rien à restaurer
+  if (Array.isArray(I.bag)) { player.bag = I.bag.filter(b => b && typeof b === 'object').slice(0, player.bagMax); ui.bag(player.bag, player.bagMax); }
+  if (Array.isArray(I.storage) && S.owned.stockage) train.storage = I.storage.filter(b => b && typeof b === 'object');
+  if (S.owned.vapeur && I.v) { train.coal = Math.max(5, Math.min(train.maxCoal, +I.coal || 0)); train.water = Math.max(20, Math.min(train.maxWater, +I.water || 0)); } // jamais moins que de quoi quitter le quai
+}
+addEventListener('pagehide', () => { saveInventory(); if (started) saveState(S); });
+addEventListener('beforeunload', () => { saveInventory(); if (started) saveState(S); });
 
 // ------------------------------------------------------------------ Progression
 function setStage(id) {
@@ -564,6 +595,8 @@ function placeSheriff() {
   else if (S.sheriff === 'free') { iceBlock.visible = false; sheriff.rotation.set(0, 0, 0); }
   else if (S.sheriff === 'home') { iceBlock.visible = false; sheriff.position.copy(western.pedestal); sheriff.rotation.set(0, 0, 0); }
 }
+// réapparition après un évanouissement : à côté du wagon-dortoir s'il est attelé (promesse du Comptoir), sinon de la cabine
+function respawnPoint() { const d = S.owned.dortoir && train.wagons.find(w => w.type === 'dortoir'); return d ? d.mesh.position.clone() : locoCabWorld(train); }
 function sheriffCarrierTrain() {
   if (S.sheriff !== 'carried') return null;
   if (S.carrier === (netc.id ?? 'me') || S.carrier === 'me') return train;
@@ -621,7 +654,7 @@ function openShop() {
   if (toSell.length) {
     const total = toSell.reduce((a, b) => a + b.value, 0);
     const n = toSell.length; player.bag = player.bag.filter(b => b.fuel); ui.bag(player.bag, player.bagMax);
-    addCredits(total, `${n} objet(s) vendu(s)`);
+    addCredits(total, t('cr.sold', { n }));
   }
   if (train.storage?.length) { const sum = train.storage.reduce((a, b) => a + b.value, 0); train.storage = []; addCredits(sum, t('cr.storage')); }
   { const how = document.createElement('div'); how.className = 'shop-how';
@@ -771,7 +804,7 @@ function handleFootInteract() {
   let crystal = null;
   if (!pick) for (let i = 0; i < crystals.list.length; i++) { const c = crystals.list[i]; if (c.alive && c.m.position.distanceTo(player.pos) < 3.2) { crystal = i; break; } }
   if (pick?.kind === 'nugget') label = t('pr.nugget');
-  if (pick?.kind === 'find') label = `[E] Ramasser : ${finds[pick.i].name}`;
+  if (pick?.kind === 'find') label = t('pr.find', { name: finds[pick.i].name });
   if (crystal !== null) label = t('pr.mine');
   if (it?.id === 'iceblock' && S.sheriff === 'ice') label = (S.owned.chalumeau ? t('pr.melt') : t('pr.needTorch'));
   if (it) label = interactLabel(it, label);
@@ -926,7 +959,7 @@ function applySettings() {
   if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; sun.castShadow = sh; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
 }
 function openPause() {
-  ui.openPanel('pause'); input.wantLock = false;
+  ui.openPanel('pause'); // wantLock reste vrai : à la fermeture du menu (quel que soit le moyen), un clic recapture la souris
   for (const k of ['master', 'music', 'sfx', 'ambience', 'fov', 'sens']) $('s-' + k).value = SET[k];
   for (const k of ['bloom', 'shadows', 'shake', 'compass', 'invertY', 'smooth', 'hints', 'fp']) $('s-' + k).checked = SET[k];
   $('s-quality').value = SET.quality; $('o-fov').textContent = SET.fov + '°'; $('o-sens').textContent = (+SET.sens).toFixed(2);
@@ -946,12 +979,14 @@ function renderKeys() {
 }
 function updateLockHint() {
   let msg = '';
-  if (!ui.panel && !ui.dialogOpen && !cinematic && input.wantLock && !input.mouse.locked && $('endcard').classList.contains('hidden')) {
+  if (!ui.panel && !ui.dialogOpen && !cinematic && input.wantLock && !input.mouse.locked && $('endcard').classList.contains('hidden') && tabEl.classList.contains('hidden')) {
     msg = input.lockFailed ? t('lock.failed') : t('lock.click');
   }
   ui.lockHint(msg);
 }
-input.canLock = () => !ui.panel && !cinematic && !ui.dialogOpen;
+input.canLock = () => !ui.panel && !cinematic && !ui.dialogOpen && tabEl.classList.contains('hidden');
+// fermer un panneau annule une réaffectation de touche en attente et rend le focus au jeu (Échap / P refonctionnent)
+{ const close = ui.closePanels.bind(ui); ui.closePanels = () => { input.capture = null; document.activeElement?.blur?.(); close(); }; }
 ui.setKeys(SET.keys);
 (function wirePause() {
   document.querySelectorAll('#pause .tabs button').forEach(b => b.onclick = () => {
@@ -963,18 +998,21 @@ ui.setKeys(SET.keys);
   $('s-quality').onchange = e => { SET.quality = e.target.value; saveSettings(SET); ui.toast(t('q.applied')); setTimeout(() => location.reload(), 900); };
   $('keys-reset').onclick = () => { SET.keys = JSON.parse(JSON.stringify(DEFAULT_SET.keys)); applySettings(); renderKeys(); };
   $('resume').onclick = () => { ui.closePanels(); input.wantLock = true; input.lock(); };
-  $('to-title').onclick = () => { saveState(S); ui.hidePanels?.(); document.getElementById('pause')?.classList.add('hidden');
+  $('to-title').onclick = () => { saveState(S); saveInventory(); ui.hidePanels?.(); document.getElementById('pause')?.classList.add('hidden');
     if (player.mode !== 'foot' || !started) { location.reload(); return; }
     player.eject = null; beamFx(player.pos.clone(), me.color, 1); departures.push({ avatar: player.avatar, train: { head: null, dispose() {}, loco: null, wagons: [] }, t: 0, y0: player.pos.y });
     player.leaving = true; setTimeout(() => ui.fade(true, true), 700); setTimeout(() => location.reload(), 1900); };
   document.addEventListener('pointerlockchange', () => {
-    if (!document.pointerLockElement && started && !ui.panel && !ui.dialogOpen && !cinematic && input.wantLock && $('endcard').classList.contains('hidden')) openPause();
+    if (!document.pointerLockElement && started && !ui.panel && !ui.dialogOpen && !cinematic && input.wantLock && $('endcard').classList.contains('hidden') && tabEl.classList.contains('hidden')) openPause(); // TAB libère la souris lui-même : pas de menu Pause en plus
   });
 })();
 
 // ------------------------------------------------------------------ Boucle
 const amb = { skyTop: new THREE.Color(), skyBot: new THREE.Color(), fog: new THREE.Color(), sun: new THREE.Color(), fogD: 0 };
 const clock = new THREE.Clock();
+const rescue = { on: false, t: 0 }; let invT = 0;
+let progFrame = 0, progSet = -1, progOn = false;
+{ const pr = ui.progress.bind(ui); ui.progress = (v, label) => { if (v !== null && v !== undefined) { progSet = progFrame; progOn = true; } pr(v, label); }; }
 let chuffAcc = 0, lastSwitchEvt = 0, ambTimer = 0, cabFace = 0, cabTurn = 0; // cabFace : 0 = conducteur face à l'avant, 1 = face à l'arrière (marche arrière)
 const camPos = new THREE.Vector3(30, 20, 30), camLook = new THREE.Vector3();
 
@@ -983,17 +1021,19 @@ function frame() {
   const raw = clock.getDelta(); const dt = Math.min(0.25, raw); fdt = dt; time += dt; // temps réel même à bas FPS (sous-pas dans la physique)
   if (started) adaptQuality(Math.min(0.5, raw));
   if (!started) { titleCam(dt); render(); return; }
+  progFrame++;
 
   // Échap : si le navigateur vient de libérer la souris (même appui), on ne referme pas le menu aussitôt
   if (input.ah('pause') && !(performance.now() - input.lastUnlock < 300 && ui.panel === 'pause')) { if (ui.panel) { ui.closePanels(); input.wantLock = true; } else if (!cinematic && !ui.dialogOpen) openPause(); }
   if (input.hit('Help') || input.ah('help')) ui.toggleHelp();
   updateLockHint();
+  if ((hintT -= dt) <= 0) { hintT = 0.2; renderHints(); } // panneau des touches (option « Panneau des touches (K) ») : n'était jamais affiché
   if (input.ah('map')) { if (ui.panel === 'map') ui.closePanels(); else if (compass.event) { ui.toast(t('map.blocked')); audio.deny(); } else { ui.openPanel('map'); drawMap(); } }
   if (ui.panel === 'map' && compass.event) { ui.closePanels(); ui.toast(t('map.blur')); }
   if (ui.panel === 'map') drawMap();
   if (input.ah('interact') && ui.dialogOpen) { ui.advance(); input.consume('interact'); }
   if (input.hit('Mouse0') && ui.dialogOpen && input.mouse.locked) ui.advance();
-  const busy = ui.dialogOpen || ui.panel || cinematic || !tabEl.classList.contains('hidden');
+  const busy = ui.dialogOpen || ui.panel || cinematic || !tabEl.classList.contains('hidden') || !$('endcard').classList.contains('hidden'); // écran de fin : on ne marche/conduit plus derrière
 
   // molette : zoom ; tout près -> 1re personne ; V : bascule
   if (!busy && input.wheel) {
@@ -1002,20 +1042,24 @@ function frame() {
     saveSettings(SET);
   }
   if (!busy && input.ah('view')) { SET.fp = !SET.fp; saveSettings(SET); ui.toast(SET.fp ? t('view.fp') : t('view.tp')); }
-  if (input.ah('hints')) { SET.hints = !SET.hints; saveSettings(SET); }
+  if (input.ah('hints')) { SET.hints = !SET.hints; saveSettings(SET); hintT = 0; }
   player.fp = SET.fp;
-  if (!busy) player.look(input, SET.sens, SET.invertY, SET.smooth);
+  if (!busy) player.look(input, SET.sens, SET.invertY, SET.smooth, dt);
 
   // --- train local
   let tin = { throttle: 0, brake: false, pump: false };
-  if (player.mode === 'cab' && !busy) {
+  // conduite (régulateur, frein, pompe) : reste active pendant un dialogue — le train roule toujours, on doit pouvoir freiner
+  if (player.mode === 'cab' && !(ui.panel || cinematic || !tabEl.classList.contains('hidden'))) {
     if (input.a('forward')) tin.throttle = 1;
     if (input.a('back')) tin.throttle = -1;
     tin.brake = input.a('jump');
     if (train.kind === 'draisine') tin.pump = input.ah('action');
-    else if (input.ah('action')) { const r = train.shovel(); if (r === true) { audio.shovel(); for (let k = 0; k < 10; k++) sparks.emit(locoCabWorld(train).add(new THREE.Vector3(0, 0.6, 0)), new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 4, (Math.random() - 0.5) * 3), { life: 0.5, size: 0.4, color: '#ff7a2a' }); } else if (r === 'empty') { audio.deny(); ui.toast(t('coal.empty')); } }
-    if (input.ah('left')) { train.nudgePref(-1); audio.clunk(); }   // aiguillage : A = à gauche (par rapport au sens de marche), D = à droite, la touche opposée revient tout droit
-    if (input.ah('right')) { train.nudgePref(1); audio.clunk(); }
+  }
+  if (player.mode === 'cab' && !busy) {
+    if (train.kind !== 'draisine' && input.ah('action')) { const r = train.shovel(); if (r === true) { audio.shovel(); for (let k = 0; k < 10; k++) sparks.emit(locoCabWorld(train).add(new THREE.Vector3(0, 0.6, 0)), new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 4, (Math.random() - 0.5) * 3), { life: 0.5, size: 0.4, color: '#ff7a2a' }); } else if (r === 'empty') { audio.deny(); ui.toast(t('coal.empty')); } }
+    // aiguillage : A = à gauche (par rapport au sens de marche), D = à droite, la touche opposée revient tout droit.
+    // Sans aiguillage devant, la touche ne fait rien (sinon un choix invisible s'appliquait au prochain aiguillage)
+    if (input.ah('left') || input.ah('right')) { if (train.upcomingExits().length > 1) { train.nudgePref(input.ah('left') ? -1 : 1); audio.clunk(); } else audio.deny(); }
     if (input.ah('turn')) {
       if (train.turnAround()) { audio.whistle(0.5); audio.noiseBurst(audio.now, 1.2, 900, 0.6, 0.5, 'lowpass'); for (let k = 0; k < 40; k++) steam.emit(train.loco.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, 0.5, (Math.random() - 0.5) * 6)), new THREE.Vector3((Math.random() - 0.5) * 3, 2 + Math.random() * 3, (Math.random() - 0.5) * 3), { life: 1.6, size: 2.2, color: '#ffffff', alpha: 0.7 }); ui.toast(t('turn.ok')); }
       else { audio.deny(); ui.toast(Math.abs(train.speed) >= 0.6 ? t('turn.moving') : t('turn.here')); }
@@ -1025,6 +1069,14 @@ function frame() {
   }
   if (!(player.mode === 'cab') && Math.abs(train.speed) > 0.1) tin.brake = true; // frein automatique sans conducteur
   train.update(dt, tin);
+  // chaudière à sec loin du Moyeu : réserve de secours d'OCTAVE (sinon partie bloquée — il fallait revenir au titre).
+  // Arrêté 5 s à sec → charbon et eau remontent lentement jusqu'à de quoi rentrer (6 pelletées, 30 d'eau).
+  if (train.kind === 'vapeur' && train.head) {
+    const dry = (train.coal < 1 && !(train.coalInFire > 0)) || train.water < 1, still = Math.abs(train.speed) < 0.3, far = train.head.length() > 140;
+    if (!rescue.on) { rescue.t = dry && still && far ? rescue.t + dt : 0; if (rescue.t > 5) { rescue.on = true; ui.toast(t('fuel.rescue'), true); audio.beeps(3, 600); } }
+    else { if (train.coal < 6) train.coal = Math.min(6, train.coal + dt * 0.6); if (train.water < 30) train.water = Math.min(30, train.water + dt * 3); // jamais de baisse
+      if (train.coal >= 6 && train.water >= 30) { rescue.on = false; rescue.t = 0; ui.toast(t('fuel.rescueDone')); audio.pickup(); } }
+  }
   // service auto du convoyeur
   if (S.owned.convoyeur && train.head && train.head.length() < 90 && Math.abs(train.speed) < 1) { train.coal = Math.min(train.maxCoal, train.coal + dt * 4); train.water = Math.min(train.maxWater, train.water + dt * 10); }
 
@@ -1090,14 +1142,15 @@ function frame() {
   const heatR = train.kind === 'vapeur' ? (S.owned.dortoir ? 22 : 15) : 8; // bulle de chaleur : chaudière (et dortoir)
   const warmTrain = dVeh < heatR;
   bubbles.update(train, player, heatR, OXY_R, time);
-  if (inGelure && player.mode === 'foot' && !warmTrain) player.temp = Math.max(0, player.temp - dt * (S.owned.doublure ? 1.2 : 3.6));
+  // menus, dialogues, cinématiques : le froid et l'oxygène ne baissent pas (on ne s'évanouit pas en lisant OCTAVE ou en réglant le son)
+  if (inGelure && player.mode === 'foot' && !warmTrain) { if (!busy) player.temp = Math.max(0, player.temp - dt * (S.owned.doublure ? 1.2 : 3.6)); }
   else player.temp = Math.min(100, player.temp + dt * (warmTrain || player.mode !== 'foot' ? 25 : 8));
   ui.temp(player.temp, player.temp < 99.5 || (inGelure && player.mode === 'foot' && !warmTrain)); // à bord ou dans la chaleur du train et réchauffé : pas de barre de froid
   // --- oxygène : l'air d'Halcyre hors du réseau est trop pauvre ; la combinaison se recharge auprès du train (réservoir d'air) ou au Moyeu
   { const R0 = Math.hypot(player.pos.x, player.pos.z), dTrain = train.head ? player.pos.distanceTo(train.head) : 1e9;
     const safe = player.mode !== 'foot' || bubbles.air.fieldAt(player.pos) < 0 || dVeh < OXY_R * 0.6; // ce qu'on voit = ce qui protège
     player.oxy ??= 100;
-    if (!safe) player.oxy = Math.max(0, player.oxy - dt * (100 / 75)); // ~75 s d'autonomie loin du train
+    if (!safe) { if (!busy) player.oxy = Math.max(0, player.oxy - dt * (100 / 75)); } // ~75 s d'autonomie loin du train
     else player.oxy = Math.min(100, player.oxy + dt * 30);
     const msg = safe ? (player.oxy < 100 ? t('oxy.recharge') : '') : (player.oxy < 30 ? t('oxy.low') : t('oxy.far'));
     ui.oxy(player.oxy, player.oxy < 100 || !safe, msg);
@@ -1105,14 +1158,18 @@ function frame() {
     if (safe) oxyWarned = false;
     if (player.oxy <= 0 && !coldFaint) {
       coldFaint = true; ui.fade(true, true); ui.toast(t('oxy.faint'), true);
-      setTimeout(() => { const c = locoCabWorld(train); player.pos.set(c.x + 3, player.groundAt(c.x + 3, c.z) + 0.5, c.z); player.oxy = 60; coldFaint = false; ui.fade(false, true); }, 1300);
+      setTimeout(() => { const c = respawnPoint(); player.pos.set(c.x + 3, player.groundAt(c.x + 3, c.z) + 0.5, c.z); player.oxy = 60; coldFaint = false; ui.fade(false, true); }, 1300);
     }
   }
   if (player.temp <= 0 && !coldFaint) {
     coldFaint = true; ui.fade(true, true); ui.toast(t('cold.faint'), true);
-    setTimeout(() => { const c = locoCabWorld(train); player.pos.set(c.x + 3, player.groundAt(c.x + 3, c.z) + 0.5, c.z); player.temp = 60; coldFaint = false; ui.fade(false, true); }, 1300);
+    setTimeout(() => { const c = respawnPoint(); player.pos.set(c.x + 3, player.groundAt(c.x + 3, c.z) + 0.5, c.z); player.temp = 60; coldFaint = false; ui.fade(false, true); }, 1300);
   }
 
+  if ((invT += dt) > 10) { invT = 0; saveInventory(); }
+  // barre de progression (fonte, cristal, gardien) : cachée dès qu'aucune action maintenue ne l'a mise à jour cette image
+  // (lâcher F, s'éloigner, monter à bord, ouvrir un menu) ; le son de fonte s'arrête avec elle
+  if (progOn && progSet !== progFrame) { progOn = false; ui.progress(null); audio.setMelt(0); }
   // --- quêtes
   questTick();
 
@@ -1278,31 +1335,33 @@ function sheriffTick(dt) {
   }
 }
 
-let camInit = false; const _o2 = new THREE.Vector3();
+let camInit = false; const _o2 = new THREE.Vector3(), _o3 = new THREE.Vector3();
 let _camT = null, armLen = NaN; // cible de la caméra : un volume « caméra seulement » qui la contient (joueur sous un auvent) est ignoré
-function camBlocked(x, y, z) {
-  if (VOX.solid(x, z, y - 0.35, y + 0.35, 0.3)) return true; // vraie géométrie
+// 0 = libre, 1 = vraie géométrie (VOX), 2 = collider caméra (couronne, auvent, gros volume).
+// r / h : rayon horizontal et demi-hauteur de la sonde (fine pour la ligne de vue, large autour de la caméra).
+function camBlocked(x, y, z, r = 0.3, h = 0.35) {
+  if (VOX.solid(x, z, y - h, y + h, r)) return 1; // vraie géométrie
   for (const c of COLLIDERS.near(x, z)) {
     if (c.cam === false || y > c.top || y < c.bottom) continue;
     if (c.co) { // couronne / auvent / toit : n'importe quelle taille, sauf si le joueur est dedans
-      if (COLLIDERS._inside(c, x, z, 0.5) && !(_camT && _camT.y <= c.top && _camT.y >= c.bottom - 0.3 && COLLIDERS._inside(c, _camT.x, _camT.z, 0.3))) return true;
+      if (COLLIDERS._inside(c, x, z, 0.5) && !(_camT && _camT.y <= c.top && _camT.y >= c.bottom - 0.3 && COLLIDERS._inside(c, _camT.x, _camT.z, 0.3))) return 2;
       continue;
     }
-    if (c.t === 0) { if (c.r >= 1.6 && Math.hypot(x - c.x, z - c.z) < c.r + 0.3) return true; }
-    else if (Math.max(c.hx, c.hz) >= 2) { const dx = x - c.x, dz = z - c.z, lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c; if (Math.abs(lx) < c.hx + 0.3 && Math.abs(lz) < c.hz + 0.3) return true; }
+    if (c.t === 0) { if (c.r >= 1.6 && Math.hypot(x - c.x, z - c.z) < c.r + r) return 2; }
+    else if (Math.max(c.hx, c.hz) >= 2) { const dx = x - c.x, dz = z - c.z, lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c; if (Math.abs(lx) < c.hx + r && Math.abs(lz) < c.hz + r) return 2; }
   }
-  return false;
+  return 0;
 }
 function updateCamera(dt) {
   let target, dist;
   if (cinematic?.kind === 'intro') {
-    const t = Math.min(1, time / 9);
+    cinematic.t += dt; const t = Math.min(1, cinematic.t / 9); // propre minuteur (le temps global inclut l'écran titre : le survol ne se jouait jamais)
     camera.position.set(Math.cos(t * 1.2) * 8 * (1 + t * 2), 2 + t * 10, -Math.sin(t * 1.2) * 8 * (1 + t * 2));
     camera.lookAt(0, 3, 0); return;
   }
   if (cinematic?.kind === 'deliver') {
     const a = time * 0.25;
-    camera.position.lerp(western.pedestal.clone().add(new THREE.Vector3(Math.cos(a) * 16, 7, Math.sin(a) * 16)), 0.05);
+    camera.position.lerp(western.pedestal.clone().add(new THREE.Vector3(Math.cos(a) * 16, 7, Math.sin(a) * 16)), 1 - Math.pow(0.95, dt * 60));
     camera.lookAt(western.pedestal.clone().add(new THREE.Vector3(0, 3, 0))); return;
   }
   player.avatar.visible = !SET.fp;
@@ -1319,12 +1378,40 @@ function updateCamera(dt) {
   // Jamais de déplacement latéral ni de saut : le bras se raccourcit instantanément devant un obstacle, se rallonge en douceur.
   const dir = _o2.set(Math.sin(player.yaw) * Math.cos(player.pitch), -Math.sin(player.pitch), Math.cos(player.yaw) * Math.cos(player.pitch));
   _camT = target;
-  const blockedAt = (d) => { const x = target.x + dir.x * d, y = target.y + dir.y * d, z = target.z + dir.z * d; return y < terrain.heightAt(x, z) + 0.45 || camBlocked(x, y, z); };
-  let free = dist;
-  for (let d = 0.35; d <= dist; d += 0.25) if (blockedAt(d)) { free = Math.max(0.35, d - 0.35); break; }
+  // Ligne de vue : 5 rayons fins (sonde de 10 cm) du joueur vers la caméra — centre, gauche/droite (±0,6 m) et haut/bas
+  // (±0,6 m) au niveau du joueur, convergents vers la caméra. Le bras ne se raccourcit que si l'obstacle qui coupe le rayon
+  // central coupe aussi un voisin horizontal ET un voisin vertical (vrai mur, rocher, bâtiment). Un poteau, un lampadaire,
+  // une rambarde ou un rayon qui frôle un mur ne font plus « sauter » la vue. Terrain et volumes « caméra » : toujours bloquants.
+  // Seule la position finale de la caméra exige une marge large (0,4 m : plan proche à 0,3 m, demi-largeur ~0,37 m).
+  const hl = Math.hypot(dir.x, dir.z), px = hl > 1e-3 ? dir.z / hl : 1, pz = hl > 1e-3 ? -dir.x / hl : 0;
+  const P = (d, v) => v.set(target.x + dir.x * d, target.y + dir.y * d, target.z + dir.z * d);
+  let hard = false;
+  const ray = (ox, oy, oz, center) => { // premier obstacle sur un rayon décalé de (ox, oy, oz) au joueur, 0 à la caméra
+    for (let d = 0.35; d <= dist + 1e-6; d += 0.2) {
+      const f = 1 - d / dist, x = target.x + dir.x * d + ox * f, y = target.y + dir.y * d + oy * f, z = target.z + dir.z * d + oz * f;
+      if (center && y < terrain.heightAt(x, z) + 0.45) { hard = true; return d; }
+      const b = camBlocked(x, y, z, 0.1, 0.12); if (b) { if (center && b === 2) hard = true; return d; }
+    }
+    return Infinity;
+  };
+  const dc = ray(0, 0, 0, true); let free = dist;
+  if (dc < Infinity) {
+    let dObs = dc;
+    if (!hard) { const dh = Math.min(ray(px * 0.6, 0, pz * 0.6), ray(-px * 0.6, 0, -pz * 0.6)), dv = dh === Infinity ? Infinity : Math.min(ray(0, 0.6, 0), ray(0, -0.6, 0)); dObs = Math.max(dc, dh, dv); }
+    if (dObs < Infinity) free = dObs - 0.35;
+  }
+  // marge autour de la caméra : recule vers le joueur tant que la position est trop près d'une surface
+  for (let k = 0; k < 40 && free > 0.35; k++) { const { x, y, z } = P(free, _o3); if (!camBlocked(x, y, z, 0.4, 0.3) && y >= terrain.heightAt(x, z) + 0.45) break; free -= 0.15; }
+  free = Math.max(0.35, free);
   if (!Number.isFinite(armLen) || !camInit) armLen = free;
   if (free < armLen) armLen = free; // raccourcit instantanément : jamais dans un objet
-  else armLen += (free - armLen) * (1 - Math.exp(-dt * 7));
+  else { // se rallonge en douceur, mais sans traverser un obstacle (fin ou non) : on s'arrête devant lui. Un obstacle fin
+    // n'est ignoré que s'il passe ENTRE le joueur et une caméra déjà derrière lui (plus de « rentrée » brutale)
+    let nt = armLen + (free - armLen) * (1 - Math.exp(-dt * 7));
+    for (let d = armLen + 0.15; d <= nt; d += 0.15) { const { x, y, z } = P(d, _o3); if (camBlocked(x, y, z, 0.3, 0.3)) { nt = Math.max(armLen, d - 0.3); break; } }
+    armLen = nt; }
+  // sécurité : la position courante de la caméra ne doit jamais être dans un objet (le joueur a pu bouger)
+  for (let k = 0; k < 40 && armLen > 0.35; k++) { const { x, y, z } = P(armLen, _o3); if (!camBlocked(x, y, z, 0.3, 0.3)) break; armLen = Math.max(0.35, armLen - 0.15); }
   camPos.copy(target).addScaledVector(dir, armLen);
   if (!Number.isFinite(camPos.x + camPos.y + camPos.z)) camPos.copy(target).add(_o2.set(0, 3, 6));
   camInit = true;
@@ -1333,7 +1420,7 @@ function updateCamera(dt) {
   if (player.mode === 'foot') player.avatar.visible = armLen > 1.3;
   camera.position.copy(camPos); camera.lookAt(camLook);
   // légère vibration en cabine à vitesse
-  if (stats.kick > 0) { stats.kick -= 0.016; camera.position.x += (Math.random() - 0.5) * stats.kick; camera.position.y += (Math.random() - 0.5) * stats.kick; }
+  if (stats.kick > 0) { stats.kick -= dt; camera.position.x += (Math.random() - 0.5) * stats.kick; camera.position.y += (Math.random() - 0.5) * stats.kick; }
   if (player.mode === 'cab' && SET.shake) { const sh = Math.min(0.08, Math.abs(train.speed) * 0.003); camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh; }
 }
 

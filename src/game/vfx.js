@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+// couleurs des émissions : chaîne « #rrggbb » analysée une seule fois (emit est appelé des centaines de fois par seconde)
+const _cc = new Map(); const col = (c) => { if (c && c.isColor) return c; let o = _cc.get(c); if (!o) _cc.set(c, o = new THREE.Color(c)); return o; };
 
 function softTex() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
@@ -53,8 +55,8 @@ export class Particles {
   // options : to = couleur de fin de vie (sinon automatique), spin = vitesse de rotation
   emit(x, v, { life = 2, size = 1, color = '#fff', alpha = 1, to = null, spin = null } = {}) {
     const p = this.p[this.i]; this.i = (this.i + 1) % this.max;
-    this.dirty = true; p.x.copy(x); p.v.copy(v); p.life = p.max = life * (0.85 + Math.random() * 0.3); p.s = size; p.c.set(color); p.a = alpha;
-    if (to) p.c2.set(to);
+    this.dirty = true; p.x.copy(x); p.v.copy(v); p.life = p.max = life * (0.85 + Math.random() * 0.3); p.s = size; p.c.copy(col(color)); p.a = alpha;
+    if (to) p.c2.copy(col(to));
     else if (this.additive) p.c2.copy(p.c).multiply(_c.setRGB(0.9, 0.25, 0.05));   // l'étincelle refroidit
     else { const l = p.c.r * 0.3 + p.c.g * 0.59 + p.c.b * 0.11; p.c2.copy(p.c).lerp(_c.setRGB(l, l, l), 0.5).lerp(_c.setRGB(0.85, 0.86, 0.88), 0.3); } // la fumée se dilue et grisaille
     p.r = Math.random() * 6.283; p.w = spin ?? (Math.random() - 0.5) * (this.additive ? 0 : 1.2);

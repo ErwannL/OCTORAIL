@@ -9,6 +9,7 @@ const { chromium } = require('playwright');
   await p.reload({ waitUntil: 'load', timeout: 180000 });
   await p.evaluate(() => document.getElementById('play-solo').click());
   await p.waitForFunction(() => window.__oct && __oct.train, null, { timeout: 180000 });
+  await p.waitForFunction(() => __oct.VOX.ready, null, { timeout: 900000 }); // collision construite en tâche de fond : attendre toutes les zones
   console.log(logs.filter(l => /Collision|PAGEERR/.test(l)).join('\n'));
   const REG = await p.evaluate(() => { const o = __oct; const c = o.hub.machines.coal.position, pd = o.western.pedestal, ib = o.gelure.iceBlockPos;
     return [

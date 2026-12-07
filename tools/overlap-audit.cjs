@@ -14,6 +14,7 @@ const TH = +(process.argv[2] || 0.15), OUT = process.argv[3];
   await p.goto('http://localhost:8787/?debug', { waitUntil: 'load', timeout: 180000 });
   await p.evaluate(() => document.getElementById('play-solo').click());
   await p.waitForFunction(() => window.__oct && __oct.train && __oct.train.head, null, { timeout: 300000 });
+  await p.waitForFunction(() => __oct.VOX.ready, null, { timeout: 900000 }); // collision construite en tâche de fond : attendre toutes les zones
   for (let i = 0; i < 30; i++) await p.evaluate(() => __oct.ui.advance(true));
   await p.waitForTimeout(4000); // laisse les mondes différés (setTimeout) se construire
   const res = await p.evaluate((TH) => {

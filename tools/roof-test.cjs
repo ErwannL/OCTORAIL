@@ -8,6 +8,7 @@ const { chromium } = require('playwright');
   await p.reload({ waitUntil: 'load', timeout: 180000 });
   await p.evaluate(() => document.getElementById('play-solo').click());
   await p.waitForFunction(() => window.__oct && __oct.train, null, { timeout: 180000 });
+  await p.waitForFunction(() => __oct.VOX.ready, null, { timeout: 900000 }); // collision construite en tâche de fond : attendre toutes les zones
   const r = await p.evaluate(() => {
     const o = __oct, P = o.player, V = o.VOX, out = [];
     // trouver des points sous un toit d'auvent, sur un quai (sol à ~0,9, toit au-dessus)

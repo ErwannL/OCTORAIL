@@ -714,7 +714,7 @@ class Dragon {
     const g = new THREE.Group(), col = new THREE.Color();
     const merged = [];
     for (let i = 0; i < 18; i++) {
-      const gg = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(); const R = rnd(22, 44);
+      const gg = new THREE.IcosahedronGeometry(1, 1); const R = rnd(22, 44); // déjà non indexée (toNonIndexed avertissait 18 fois)
       const pp = gg.attributes.position, jit = new Map();
       for (let k = 0; k < pp.count; k++) { const key = pp.getX(k).toFixed(2) + pp.getY(k).toFixed(2) + pp.getZ(k).toFixed(2); if (!jit.has(key)) jit.set(key, rnd(0.78, 1.18)); pp.setXYZ(k, pp.getX(k) * jit.get(key), pp.getY(k) * jit.get(key), pp.getZ(k) * jit.get(key)); }
       const ang = rnd(0, 6.28), rr = Math.sqrt(Math.random()) * 105;

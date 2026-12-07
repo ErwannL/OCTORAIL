@@ -172,20 +172,21 @@ export class Player {
     }
   }
 
-  look(input, sens = 1, inv = false, smooth = false) {
+  look(input, sens = 1, inv = false, smooth = false, dt = 1 / 60) {
     // sensibilité : 0,0016 rad/pixel × réglage, mouvement par image plafonné (anti-toupie)
     const k = 0.0016 * sens;
     let dx = Math.max(-1500, Math.min(1500, input.mouse.dx)), dy = Math.max(-1500, Math.min(1500, input.mouse.dy));
     // lissage : on écoule une fraction du mouvement accumulé à chaque image (aucune rotation perdue)
     const b = this._lookBuf || (this._lookBuf = { x: 0, y: 0 });
     b.x += dx; b.y += dy;
-    const f = smooth ? 0.55 : 1;
+    const f = smooth ? 1 - Math.pow(0.45, dt * 60) : 1; // même lissage quel que soit le nombre d'images par seconde (0,55 à 60 i/s)
     dx = b.x * f; dy = b.y * f; b.x -= dx; b.y -= dy;
     if (Math.abs(b.x) < 0.05) b.x = 0; if (Math.abs(b.y) < 0.05) b.y = 0;
     this.yaw -= dx * k; this.pitch -= dy * k * (inv ? -1 : 1);
     this.yaw = ((this.yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-    if (input.down('ArrowLeft')) this.yaw += 0.03; if (input.down('ArrowRight')) this.yaw -= 0.03;
-    if (input.down('ArrowUp')) this.pitch += 0.02; if (input.down('ArrowDown')) this.pitch -= 0.02;
+    // flèches : vitesse en rad/s (avant : par image, 2,4× plus rapide à 144 Hz)
+    if (input.down('ArrowLeft')) this.yaw += 1.8 * dt; if (input.down('ArrowRight')) this.yaw -= 1.8 * dt;
+    if (input.down('ArrowUp')) this.pitch += 1.2 * dt; if (input.down('ArrowDown')) this.pitch -= 1.2 * dt;
     this.pitch = Math.max(-1.2, Math.min(this.fp ? 1.2 : 0.5, this.pitch));
   }
 }

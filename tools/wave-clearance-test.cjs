@@ -6,6 +6,7 @@ const { chromium } = require('playwright');
   await p.goto('http://localhost:8787/?debug', { timeout: 300000 });
   await p.evaluate(() => { localStorage.clear(); document.getElementById('play-solo').click(); });
   await p.waitForFunction(() => window.__oct && __oct.train && __oct.train.head, null, { timeout: 240000 });
+  await p.waitForFunction(() => __oct.VOX.ready, null, { timeout: 900000 }); // collision construite en tâche de fond : attendre toutes les zones
   const r = await p.evaluate(() => {
     const o = __oct, T = o.THREE, wave = o.gelure.wave, rc = new T.Raycaster(), res = {};
     wave.updateMatrixWorld(true); const targets = []; wave.traverse(m => { if (m.isMesh && m.visible) targets.push(m); });

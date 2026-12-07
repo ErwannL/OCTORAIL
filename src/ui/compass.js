@@ -28,15 +28,21 @@ export class Compass {
     BIOMES.forEach((b, i) => this.item('w' + i, `<span style="color:${b.skyBot}">${b.name}</span>`, 'world'));
     this.item('hub', t('cp.hub'), 'hub'); this.item('obj', '◆', 'obj');
     for (let t = 0; t < 360; t += 15) if (t % 45) this.item('t' + t, '|', 'tick');
-    this.event = null; this.nextRoll = 25; this.spin = 0; this.frozenYaw = 0; this.hist = [];
+    this.event = null; this.nextRoll = 25; this.spin = 0; this.frozenYaw = 0;
+    // historique (temporel) en anneau : 1800 × (cap, x, z), sans allocation par image
+    this.hist = new Float32Array(1800 * 3); this.hN = 0; this.hI = 0;
+    this.W = 0; this.wT = 0; this.k = {}; this._seen = new Set();
   }
-  item(id, html, cls) { const d = document.createElement('div'); d.className = 'cp-i ' + cls; d.innerHTML = html; this.strip.appendChild(d); this.items.set(id, d); return d; }
+  item(id, html, cls) { const d = document.createElement('div'); d.className = 'cp-i ' + cls; d.innerHTML = html; d._h = html; d._s = ''; this.strip.appendChild(d); this.items.set(id, d); return d; }
+  // écritures DOM seulement quand la valeur change (sinon recalcul de style à chaque image)
+  html(d, h) { if (d._h !== h) { d._h = h; d.innerHTML = h; } }
+  css(k, v) { if (this.k[k] !== v) { this.k[k] = v; this.el.style.setProperty(k, v); } }
 
   // bearing en degrés, convention: 0 = Est, 90 = Nord (comme les biomes)
   static bearing(from, to) { let a = Math.atan2(-(to.z - from.z), to.x - from.x) * 180 / Math.PI; return (a + 360) % 360; }
 
   update(dt, { yaw, pos, hubFactor, biome, friends, objective, enabled }, onEvent) {
-    this.el.classList.toggle('hidden', !enabled);
+    if (this._en !== enabled) { this._en = enabled; this.el.classList.toggle('hidden', !enabled); }
     // direction regardée → bearing
     // la caméra regarde vers (-sin yaw, -cos yaw) en (x, z)
     let view = (Math.atan2(Math.cos(yaw), -Math.sin(yaw)) * 180 / Math.PI + 360) % 360;
@@ -60,7 +66,7 @@ export class Compass {
     const ev = this.event?.type;
     if (ev) this.event.dur += dt;
     // historique pour le temporel
-    this.hist.push({ view, pos: { x: pos.x, z: pos.z } }); if (this.hist.length > 1800) this.hist.shift();
+    { const H = this.hist, i = this.hI * 3; H[i] = view; H[i + 1] = pos.x; H[i + 2] = pos.z; this.hI = (this.hI + 1) % 1800; if (this.hN < 1800) this.hN++; }
     // --- perturbation de la lecture
     let shown = view, opacity = 1, jitter = 0, blur = 0, src = pos, mirage = false;
     if (ev === 'magnetique') { shown = view + Math.sin(this.event.dur * 2.3) * 70 + Math.sin(this.event.dur * 7.1) * 18; jitter = 3; }
@@ -70,32 +76,35 @@ export class Compass {
     if (ev === 'brume') { opacity = 0.25; blur = 2; }
     if (ev === 'parasite') { jitter = 25; opacity = 0.5 + Math.random() * 0.5; }
     if (ev === 'mirage') { mirage = true; jitter = 2; }
-    if (ev === 'temporel' && this.hist.length > 10) { const h = this.hist[0]; shown = h.view; src = h.pos; }
-    this.el.style.setProperty('--cp-op', opacity); this.el.style.setProperty('--cp-blur', blur + 'px');
-    this.el.dataset.ev = ev || '';
-    this.status.textContent = ev ? PHENO_INFO[ev].label : '';
+    if (ev === 'temporel' && this.hN > 10) { const i = (this.hN < 1800 ? 0 : this.hI) * 3; shown = this.hist[i]; src = { x: this.hist[i + 1], z: this.hist[i + 2] }; }
+    if (!enabled) return; // masquée : les phénomènes continuent, mais aucune écriture DOM
+    this.css('--cp-op', opacity.toFixed(2)); this.css('--cp-blur', blur + 'px');
+    if (this._ev !== (ev || '')) { this._ev = ev || ''; this.el.dataset.ev = this._ev; this.status.textContent = ev ? PHENO_INFO[ev].label : ''; }
 
-    const W = this.strip.clientWidth || 520, SPAN = 200;
+    // largeur mesurée rarement (lire clientWidth après des écritures de style force une mise en page complète)
+    if ((this.wT -= dt) <= 0 || !this.W) { this.wT = 1; this.W = this.strip.clientWidth || 520; }
+    const W = this.W, SPAN = 200;
     const place = (id, bearing, extraJ = 0) => {
       const d = this.items.get(id); if (!d) return;
       let delta = ((bearing - shown + 540) % 360) - 180; delta = -delta; // droite = sens horaire
       delta += (Math.random() - 0.5) * (jitter + extraJ);
       const vis = Math.abs(delta) < SPAN / 2;
-      d.style.display = vis ? '' : 'none';
-      if (vis) { d.style.transform = `translateX(${(W / 2 + delta / SPAN * W).toFixed(1)}px) translateX(-50%)`; d.style.opacity = (1 - Math.abs(delta) / (SPAN / 2)) ** 0.5; }
+      if (d._v !== vis) { d._v = vis; d.style.display = vis ? '' : 'none'; }
+      if (vis) { const tr = `translateX(${(W / 2 + delta / SPAN * W).toFixed(1)}px) translateX(-50%)`, op = ((1 - Math.abs(delta) / (SPAN / 2)) ** 0.5).toFixed(2);
+        if (d._s !== tr) { d._s = tr; d.style.transform = tr; } if (d._o !== op) { d._o = op; d.style.opacity = op; } }
     };
     for (const [l, a] of CARD) place('c' + l, a);
     for (let t = 0; t < 360; t += 15) if (t % 45) place('t' + t, t);
     BIOMES.forEach((b, i) => place('w' + i, i * 45 + (mirage ? (Math.sin(this.event.dur * 3 + i) * 40) : 0)));
     place('hub', Compass.bearing(src, { x: 0, z: 0 }) + (mirage ? 90 : 0));
-    const dHub = Math.hypot(src.x, src.z); this.items.get('hub').innerHTML = `${t('cp.hub')} <small>${dHub > 80 ? Math.round(dHub) + ' m' : ''}</small>`;
-    if (objective) { this.items.get('obj').innerHTML = `◆ <small>${Math.round(Math.hypot(objective.x - src.x, objective.z - src.z))} m</small>`; place('obj', Compass.bearing(src, objective)); } else this.items.get('obj').style.display = 'none';
+    const dHub = Math.hypot(src.x, src.z); this.html(this.items.get('hub'), `${t('cp.hub')} <small>${dHub > 80 ? Math.round(dHub) + ' m' : ''}</small>`);
+    if (objective) { this.html(this.items.get('obj'), `◆ <small>${Math.round(Math.hypot(objective.x - src.x, objective.z - src.z))} m</small>`); place('obj', Compass.bearing(src, objective)); } else { const d = this.items.get('obj'); if (d._v !== false) { d._v = false; d.style.display = 'none'; } }
     // amis
-    const seen = new Set();
+    const seen = this._seen; seen.clear();
     for (const f of friends) {
       const id = 'f' + f.id; seen.add(id);
       if (!this.items.has(id)) this.item(id, '', 'friend');
-      const d = this.items.get(id); d.innerHTML = `<i style="background:${f.color}"></i><small>${f.name} · ${Math.round(Math.hypot(f.pos.x - src.x, f.pos.z - src.z))} m</small>`;
+      const d = this.items.get(id); this.html(d, `<i style="background:${f.color}"></i><small>${f.name} · ${Math.round(Math.hypot(f.pos.x - src.x, f.pos.z - src.z))} m</small>`);
       place(id, Compass.bearing(src, f.pos) + (mirage ? (Math.random() - 0.5) * 120 : 0), ev === 'magnetique' ? 60 : 0);
     }
     for (const [id, d] of this.items) if (id[0] === 'f' && !seen.has(id)) { d.remove(); this.items.delete(id); }

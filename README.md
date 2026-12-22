@@ -6,12 +6,17 @@ Jeu coop (1 à 8 joueurs) d'aventure ferroviaire et d'automatisation sur **Halcy
 
 Game design complet : [`docs/GDD.md`](docs/GDD.md)
 
-## Démo jouable (vertical slice)
+## Ce qu'on peut faire (v45)
 
 - **Le Moyeu** : capsules cryo, Comptoir, Charbonnière, Château d'eau, Hall des trouvailles, 8 quais.
 - **Poussière-sur-Rail** (western) : mesas, cactus, pépites d'Or-moteur qui fuient, ville avec cactus-automates pianistes.
 - **Gelure** : la voie traverse un **tsunami gelé** ; cristaux de glace-mémoire qui rejouent des souvenirs ; froid (jauge de chaleur).
-- Les 6 autres mondes sont visibles derrière des barrières (aperçus colorés).
+- **Néon-Bas, l'Archipel Suspendu, les Entrailles, le Colosse, Chronocline, Fonderie-Rêve** : ouverts, chacun avec son gardien à ramener, sa musique et sa richesse à récolter.
+- **Richesses** : une par monde (ambre, puces, plumes, secondes perdues, or-moteur, glace-mémoire, cire, mycélium). Les vendre rapporte des crédits **et** remplit la Réserve du Moyeu.
+- **Atelier du Moyeu** : le diesel « Grand-Vent » (137 km/h), « L'Octave » des Bâtisseurs (198 km/h, une fois les 8 gardiens rentrés) et 6 améliorations.
+- **Commandes** : 3 demandes en cours au Comptoir, prime toutes les 5 livraisons.
+- **Événements** : météorites, train fantôme, ruée, éternuement du Colosse, panne de Néon-Bas, grève de la gravité, heure de pointe.
+- **La neuvième voie** : la fin du jeu, depuis l'Observatoire, avec L'Octave.
 - **Trains** : draisine à bras (il faut pomper !) → locomotive à vapeur (pelleter le charbon, gérer pression et eau), wagons modulaires, aiguillages, croisements labyrinthe entre l'Ouest et le Sud-Ouest.
 - **Quête complète** : réveil → or → locomotive → ville → le Shérif-7 figé dans la glace → chalumeau + wagon-vitrine → retour au piédestal → cinématique → *1 / 8*.
 - **Multijoueur** 1-8 par code de salon (WebSocket), progression partagée.
@@ -45,6 +50,10 @@ Développement : `npm run dev` (Vite, port 5173) + `npm run server` dans un autr
 
 `?debug` dans l'URL donne 2000 crédits pour tester.
 
+## Tests
+
+Le jeu doit être construit et servi sur le port 8787 (`npm start`), et Playwright installé. `node tools/v45-test.cjs [economie|trains|evenements|fin]` vérifie le contenu de la v45 dans le vrai jeu ; les autres `tools/*-test.cjs` couvrent collisions, caméra, voies et objets flottants.
+
 ## Technique
 
-Three.js + Vite, serveur Node (`ws`). Prévu : emballage Electron/Steamworks pour la version Steam.
+Three.js + Vite, serveur Node (`ws`). Application Windows : `OCTO_VERSION=x.y.z node tools/build-desktop.mjs` (Electron). Prévu : Steamworks pour la version Steam.

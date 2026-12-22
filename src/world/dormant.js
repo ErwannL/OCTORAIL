@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, G, mat, MAT, glow } from './kit.js';
 import { textSprite } from './tracks.js';
+import { buildWagonModel } from './vehicles.js';
 import { mulberry } from '../util/noise.js';
 import { t } from '../i18n.js';
 
@@ -37,28 +38,28 @@ function cobweb(size = 1.2) {
   l.userData.noCollide = true; return l;
 }
 
-function plaque(title, sub) {
-  const tex = textSprite([title, sub, t('sign.wake')], { w: 640, h: 256, bg: '#2a1f17', fg: '#e8d2a4', border: '#7a5a30', font: 'bold 52px Georgia' });
+function plaque(title, sub, open) {
+  const tex = textSprite([title, sub, t(open ? 'sign.open' : 'sign.wake')], { w: 640, h: 256, bg: '#2a1f17', fg: '#e8d2a4', border: '#7a5a30', font: 'bold 52px Georgia' });
   const grp = new THREE.Group();
   const board = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.3), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
   board.position.y = 1.55; grp.add(board);
   const k = new Kit(); k.add(G.box(3.4, 1.45, 0.1), MAT.woodDark(), { p: [0, 1.55, -0.07] }); for (const x of [-1.5, 1.5]) k.add(G.box(0.12, 2.3, 0.12), MAT.woodDark(), { p: [x, 1.1, -0.1] });
-  k.add(G.box(1.9, 0.12, 0.12), mat('#8a3a2a'), { p: [0, 1.6, 0.05], r: [0, 0, 0.35] }); // planche clouée en travers : « fermé »
+  if (!open) k.add(G.box(1.9, 0.12, 0.12), mat('#8a3a2a'), { p: [0, 1.6, 0.05], r: [0, 0, 0.35] }); // planche clouée en travers : « fermé »
   grp.add(k.build());
-  const w = cobweb(0.7); w.position.set(-1.6, 2.25, 0.02); w.rotation.z = -H; grp.add(w);
+  if (!open) { const w = cobweb(0.7); w.position.set(-1.6, 2.25, 0.02); w.rotation.z = -H; grp.add(w); }
   return grp;
 }
 
 export function buildDormant(scene, interact) {
   const out = [];
   const canvas = mat('#cdbf9f', { roughness: 0.95, side: THREE.DoubleSide }), canvas2 = mat('#a89878', { roughness: 0.95, side: THREE.DoubleSide });
-  const place = (angle, r, build, name, sub) => {
+  const place = (angle, r, build, name, sub, key) => {
     const g = new THREE.Group(); build(g);
     const x = Math.cos(angle) * r, z = -Math.sin(angle) * r;
     g.position.set(x, 0.25, z); g.rotation.y = angle - H; scene.add(g);
-    const pl = plaque(name, sub); pl.position.set(0, 0, 5.2); g.add(pl);
+    const pl = plaque(name, sub, key === 'atelier'); pl.position.set(0, 0, 5.2); g.add(pl);
     g.updateMatrixWorld(true);
-    interact.add({ id: 'dormant', pos: g.localToWorld(new THREE.Vector3(0, 0, 6.2)), r: 4, label: t('dorm.examine', { name }), name, info: sub });
+    interact.add({ id: 'dormant', key, pos: g.localToWorld(new THREE.Vector3(0, 0, 6.2)), r: 4, label: key === 'atelier' ? t('it.atelier') : t('dorm.examine', { name }), name, info: sub });
     out.push(g);
   };
 
@@ -70,10 +71,14 @@ export function buildDormant(scene, interact) {
     for (let i = 0; i < 4; i++) k.add(G.cyl(0.03, 0.03, 9, 5), mat('#7a6a4a'), { p: [-2.4 + i * 1.6, 2.6, 0], r: [H, 0, 0], s: [1, 1, 1] }); // cordes
     for (const [x, z, s] of [[5.2, 1.5, 1], [5.4, -0.6, 0.8], [-5.3, 2.0, 0.9]]) { k.add(G.rbox(1.2 * s, 1.0 * s, 1.0 * s, 0.05), mat('#8a6a42'), { p: [x, 0.5 * s, z] }); k.add(G.box(1.25 * s, 0.08, 0.08), MAT.iron(), { p: [x, 0.75 * s, z + 0.5 * s] }); }
     g.add(k.build());
-    const drape = new THREE.Mesh(drapeGeometry(3.6, 3.4, 2.4, 3), canvas); drape.castShadow = true; drape.receiveShadow = true; g.add(drape);
-    // une roue dépasse du drap : c'est bien un wagon
-    const wh = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.1, 8, 20), MAT.iron()); wh.position.set(3.75, 0.6, 1.2); wh.rotation.y = H; g.add(wh);
-  }, t('dorm.atelier'), t('dorm.atelierSub'));
+    // réveillé en v45 : le drap est tombé, une machine est en chantier sous le portique
+    const w = buildWagonModel('charbon'); w.rotation.y = H; w.position.set(0, 0.3, 0); g.add(w);
+    const p = new Kit(); for (const x of [-4.4, 4.4]) { for (const z of [-1.6, 1.6]) p.add(G.box(0.22, 5.2, 0.22), MAT.iron(), { p: [x, 2.6, z] }); p.add(G.box(0.26, 0.26, 3.5), MAT.brass(), { p: [x, 5.2, 0] }); }
+    p.add(G.box(9.2, 0.35, 0.4), mat('#c8892a', { metalness: 0.4, roughness: 0.5 }), { p: [0, 5.45, 0] }); p.add(G.rbox(0.9, 0.5, 0.9, 0.06), MAT.iron(), { p: [1.2, 5.15, 0] }); p.add(G.cyl(0.03, 0.03, 1.3, 5), MAT.steel(), { p: [1.2, 4.3, 0] }); p.add(G.tor(0.18, 0.05, 6, 14, PI * 1.5), MAT.brass(), { p: [1.2, 3.55, 0] });
+    for (const x of [-2.2, 2.2]) p.add(G.sph(0.2, 10, 8), glow('#ffd27a', 3), { p: [x, 5.12, 0] });
+    g.add(p.build());
+    const fold = new THREE.Mesh(drapeGeometry(0.8, 0.5, 0.6, 3), canvas); fold.position.set(5.6, 0, -2.6); g.add(fold);
+  }, t('dorm.atelier'), t('dorm.atelierSub'), 'atelier');
 
   // 2) Observatoire du réseau : coupole effondrée, échafaudage, lunette tombée
   place(PI * 1.42, 32, g => {
@@ -88,7 +93,7 @@ export function buildDormant(scene, interact) {
     g.add(k.build());
     const tarp = new THREE.Mesh(drapeGeometry(1.6, 2.6, 1.6, 7), canvas2); tarp.position.set(0.6, 0, -0.8); tarp.scale.setScalar(0.9); g.add(tarp);
     const w1 = cobweb(1.4); w1.position.set(-4.2, 4.4, -1.5); w1.rotation.set(0, H, -H); g.add(w1);
-  }, t('dorm.obs'), t('dorm.obsSub'));
+  }, t('dorm.obs'), t('dorm.obsSub'), 'obs');
 
   // 3) Serre des Bâtisseurs : verrière poussiéreuse, plantes mortes, toiles d'araignée
   place(PI * 1.68, 31, g => {

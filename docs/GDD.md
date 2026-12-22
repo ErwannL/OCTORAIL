@@ -251,6 +251,12 @@ Rallumer les 8 branches de L'Octave → ramener les 8 robots → fin.
 - Tenue niveau 1, 4 outils
 - Musique et sons de base, VFX principaux
 
+## 14 bis. État en v45
+
+- Fait : 8 mondes, 8 gardiens, richesses des 8 mondes et Réserve partagée, Atelier (diesel, loco des Bâtisseurs, 6 améliorations), Commandes, 7 événements, une musique par monde, neuvième voie.
+- Règle des événements : un toutes les 210 s, calé sur l'horloge, donc le même au même moment pour tout le salon.
+- Reste : tempête temporelle, automatisation complète des wagons, Steamworks.
+
 ## 15. Questions ouvertes
 - Moteur : Unity / Godot / web (Three.js) ? → à décider avec le repo du jeu.
 - Durée de la fin de jeu / mode infini (9e voie, génération procédurale) ?

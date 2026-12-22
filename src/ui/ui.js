@@ -68,11 +68,14 @@ export class UI {
     $('loco-name').textContent = tr.def.name + (tr.wagons.length ? t(tr.wagons.length > 1 ? 'hud.wagonsPl' : 'hud.wagons', { n: tr.wagons.length }) : '');
     const kmh = Math.abs(tr.speed) * 3.6;
     $('speed').textContent = Math.round(kmh) + (tr.speed < -0.1 ? ' ◂' : '');
-    $('speed-arc').style.strokeDashoffset = 126 - 126 * Math.min(1, Math.abs(tr.speed) / tr.def.maxSpeed);
+    $('speed-arc').style.strokeDashoffset = 126 - 126 * Math.min(1, Math.abs(tr.speed) / tr.vmax);
     const steam = tr.kind === 'vapeur';
-    for (const id of ['b-press', 'b-coal', 'b-water']) $(id).parentElement.parentElement.style.display = steam ? '' : 'none';
-    $('pump-row').style.display = steam ? 'none' : '';
-    $('b-press').style.width = tr.pressure + '%'; $('b-coal').style.width = (tr.coal / tr.maxCoal * 100) + '%'; $('b-water').style.width = (tr.water / tr.maxWater * 100) + '%';
+    const row = id => $(id).parentElement.parentElement;
+    for (const id of ['b-coal', 'b-water']) row(id).style.display = steam ? '' : 'none';
+    row('b-press').style.display = tr.kind === 'draisine' ? 'none' : '';
+    $('pump-row').style.display = tr.kind === 'draisine' ? '' : 'none';
+    const pl = row('b-press').firstElementChild, ptx = t(steam ? 'hud.pressure' : tr.def.tank ? 'hud.fuel' : 'hud.rays'); if (pl.textContent !== ptx) pl.textContent = ptx;
+    $('b-press').style.width = (steam ? tr.pressure : tr.def.tank ? tr.fuel / tr.maxFuel * 100 : 100) + '%'; $('b-coal').style.width = (tr.coal / tr.maxCoal * 100) + '%'; $('b-water').style.width = (tr.water / tr.maxWater * 100) + '%';
     $('b-pump').style.width = ((tr.pumpPower || 0) * 100) + '%';
     const ex = tr.upcomingExits();
     $('switch').style.opacity = ex.length > 1 ? 1 : 0.45;
@@ -81,7 +84,9 @@ export class UI {
     $('sw').style.color = swT === t('hud.straight') ? 'var(--good)' : 'var(--warn)';
     $('next-node').textContent = ex.length > 1 ? t('hud.switchIn', { d: Math.round(tr.distToNode()) }) : (ex.length === 0 ? t('hud.bufferIn', { d: Math.round(tr.distToNode()) }) : '');
     const k = this.keys, L = (a, all) => actionLabel(k, a, all), K = t => `<kbd>${t}</kbd>`;
-    const ck = steam
+    const ck = !steam && tr.kind !== 'draisine'
+      ? t('hud.cabDiesel', { fw: K(L('forward', true)), bk: K(L('back')), jump: K(L('jump')), left: K(L('left')), right: K(L('right')), whistle: K(L('whistle')), interact: K(L('interact')) })
+      : steam
       ? t('hud.cabSteam', { fw: K(L('forward', true)), bk: K(L('back')), jump: K(L('jump')), action: K(L('action')), whistle: K(L('whistle')), interact: K(L('interact')) })
       : t('hud.cabDraisine', { fw: K(L('forward', true)), bk: K(L('back')), action: K(L('action')), jump: K(L('jump')), left: K(L('left')), right: K(L('right')), whistle: K(L('whistle')), interact: K(L('interact')) });
     if ($('cab-keys').dataset.h !== ck) { $('cab-keys').dataset.h = ck; $('cab-keys').innerHTML = ck; }

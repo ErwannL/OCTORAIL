@@ -37,7 +37,7 @@ for (const st of STAGES) st.text = t('stage.' + st.id);
 
 const KEY = 'octorail-save-v1';
 export function defaultState() {
-  return { credits: 0, owned: {}, stage: 0, sheriff: 'ice', carrier: null, finds: [], nuggets: [], crystals: [], memories: 0, introDone: false, seen: [], guardians: {} };
+  return { credits: 0, owned: {}, stage: 0, sheriff: 'ice', carrier: null, finds: [], nuggets: [], crystals: [], memories: 0, introDone: false, seen: [], guardians: {}, res: {}, depot: {}, up: {}, orders: [], ordersDone: 0 };
 }
 export function loadState() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') return { ...defaultState(), ...s }; } catch {}

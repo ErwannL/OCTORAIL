@@ -135,7 +135,7 @@ export function createFun(ctx) {
     // préfère des trajets moyens (300–1500 m) ; parfois un long
     const pool = far.filter(s => { const d = s.pos.distanceTo(from.pos); return d < 1500; });
     const src = pool.length && Math.random() < 0.8 ? pool : far, to = src[Math.floor(Math.random() * src.length)];
-    const d = to.pos.distanceTo(from.pos), v = Math.max(8, tr.def.maxSpeed * 0.55);
+    const d = to.pos.distanceTo(from.pos), v = Math.max(8, tr.vmax * 0.55);
     const kinds = ['parcel', 'pass', 'letter', 'crate'], kind = kinds[Math.floor(Math.random() * kinds.length)];
     const time = Math.round(d * 1.7 / v + 50), reward = Math.round((25 + d * 0.09) * (tr.kind === 'draisine' ? 1.25 : 1));
     job = { from, to, kind, time, left: time, reward, d, t0: clock };
@@ -189,7 +189,7 @@ export function createFun(ctx) {
   function spawnGold(tr) {
     const sg = tr.segs[0], e = net.edges[sg.e];
     let s = sg.a + sg.u * 70; if (s < 5 || s > e.len - 5) return false;
-    gold = { e: sg.e, s, u: sg.u, v: Math.max(6, tr.def.maxSpeed * 0.72), life: 75, stopped: false };
+    gold = { e: sg.e, s, u: sg.u, v: Math.max(6, tr.vmax * 0.72), life: 75, stopped: false };
     goldMesh ||= buildGoldMesh(); scene.add(goldMesh); goldMesh.visible = true;
     ui.toast(t('fun.gold.spawn'), true); audio.whistle?.(0.6);
     return true;
@@ -215,7 +215,7 @@ export function createFun(ctx) {
     gold.life -= dt;
     // ralentit un peu quand on est loin (rattrapable), file quand on colle
     const d = gold.pos ? gold.pos.distanceTo(tr.head) : 99;
-    gold.v = gold.stopped ? 0 : Math.max(5, tr.def.maxSpeed * (d > 120 ? 0.5 : 0.78));
+    gold.v = gold.stopped ? 0 : Math.max(5, tr.vmax * (d > 120 ? 0.5 : 0.78));
     stepGold(dt);
     net.sample(gold.e, gold.s, _p, _t); _t.multiplyScalar(gold.u);
     gold.pos = (gold.pos || new THREE.Vector3()).copy(_p);

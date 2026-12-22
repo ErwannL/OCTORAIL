@@ -13,7 +13,7 @@ export function buildSheriff() { return buildSheriffModel(); }
 // ---------- géométries utilitaires (couleurs de sommets => 1 seul draw call par objet)
 const PI = Math.PI, H = PI / 2;
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
-function part(geo, color, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) {
+export function part(geo, color, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
   for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
   _m4.compose(new THREE.Vector3(...p), _q.setFromEuler(_e.set(...r)), new THREE.Vector3(...s)); g.applyMatrix4(_m4);
@@ -21,7 +21,7 @@ function part(geo, color, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) {
   for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
   g.setAttribute('color', new THREE.BufferAttribute(arr, 3)); return g;
 }
-const merge = (parts) => mergeGeometries(parts, false);
+export const merge = (parts) => mergeGeometries(parts, false);
 const R = (seed) => { let a = seed; return () => (a = (a * 16807) % 2147483647) / 2147483647; };
 
 // Bloc de glace du Shérif : cristal central facetté + éclats + socle givré (origine historique : centre à y=2.6)

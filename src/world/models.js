@@ -6,6 +6,7 @@ const PI = Math.PI, H = PI / 2;
 
 // Véhicules (loco, draisine, wagons, roues) -> vehicles.js ; personnages (passager, SHÉRIF-7) -> characters.js
 export * from './vehicles.js';
+export * from './locos2.js';
 export * from './characters.js';
 
 // ------------------------------------------------------------------ Décor

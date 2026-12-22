@@ -3,8 +3,23 @@ const SCALES = {
   hub:      { root: 50, scale: [0, 2, 4, 7, 9], bpm: 76 },   // ré pentatonique, chaleureux
   western:  { root: 45, scale: [0, 3, 5, 7, 10], bpm: 96 },  // la mineur penta : banjo/guitare
   gelure:   { root: 57, scale: [0, 2, 3, 7, 8], bpm: 64 },   // cristallin, mystérieux
-  closed:   { root: 48, scale: [0, 1, 5, 7, 8], bpm: 60 },
+  colosse:  { root: 40, scale: [0, 3, 5, 7, 10], bpm: 84 },  // percussions organiques, souffle grave
+  neon:     { root: 45, scale: [0, 3, 5, 7, 10], bpm: 116 }, // synthwave
+  archipel: { root: 52, scale: [0, 2, 4, 7, 11], bpm: 70 },  // aérien, majeur 7
+  chrono:   { root: 50, scale: [0, 2, 3, 7, 10], bpm: 120 }, // tic-tac
+  fonderie: { root: 43, scale: [0, 2, 4, 6, 9], bpm: 66 },   // orgue fondu, gamme par tons
+  entrailles: { root: 38, scale: [0, 1, 3, 7, 8], bpm: 58 }, // basses souterraines, gouttes
 };
+// Instruments des six mondes de l'Atelier : nappe (pad), mélodie (lead), basse et une percussion d'ambiance (fx)
+const THEMES = {
+  colosse:    { pad: ['triangle', 0.035], lead: ['triangle', 0.4, 0.07, 1, 0.45], bass: [[0, 3, 6], 'sine', 0.16], fx: 'tom' },
+  neon:       { pad: ['sawtooth', 0.014], lead: ['square', 0.16, 0.026, 2, 0.8], bass: [[0, 1, 2, 3, 4, 5, 6, 7], 'sawtooth', 0.045], fx: 'snare' },
+  archipel:   { pad: ['sine', 0.05], lead: ['sine', 2.2, 0.05, 2, 0.4], bass: [[0], 'sine', 0.08], fx: 'air' },
+  chrono:     { pad: ['triangle', 0.022], lead: ['triangle', 0.22, 0.06, 2, 0.7], bass: [[0, 4], 'triangle', 0.09], fx: 'tick' },
+  fonderie:   { pad: ['organ', 0.03], lead: ['organ', 0.9, 0.035, 1, 0.4], bass: [[0], 'triangle', 0.12], fx: null },
+  entrailles: { pad: ['sine', 0.05], lead: ['sine', 1.4, 0.05, 2, 0.18], bass: [[0, 5], 'sine', 0.2], fx: 'drip' },
+};
+const PROGS_X = [[0, 3, 4, 2], [0, 2, 3, 0], [3, 4, 0, 2], [0, 4, 3, 1]];
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
 export class AudioEngine {
@@ -127,6 +142,31 @@ export class AudioEngine {
     }
     return this.sec;
   }
+  voice(t, f, dur, type, vol, L, attack = 0.01, detune = 0) { // 'organ' = trois jeux d'orgue empilés
+    if (type !== 'organ') return this.tone(t, f, dur, { type, vol, attack, dest: L, detune });
+    for (const [h, v] of [[1, 1], [2, 0.55], [3, 0.25]]) this.tone(t, f * h, dur, { type: 'sine', vol: vol * v, attack: Math.max(attack, 0.05), dest: L, detune: detune * h + Math.sin(t) * 9 });
+  }
+  themeStep(T, L, note, deg, beat, bar, t, spb, light, sec) {
+    if (beat === 0 && (!light || bar % 2 === 0)) for (const d of [deg, deg + 2, deg + 4]) for (const dt of [-6, 6]) this.voice(t, mtof(note(d, 1)), spb * 8.5, T.pad[0], T.pad[1] * (light ? 0.7 : 1), L, 0.7, dt);
+    const [bt, btype, bvol] = T.bass; if (!light && bt.includes(beat)) this.voice(t, mtof(note(deg, 0)), spb * (bt.length > 4 ? 0.9 : 3), btype, bvol, L, 0.01);
+    const [ltype, ldur, lvol, loct, ldens] = T.lead, M = [[0, 2, 4, 2, 5, 4, 2, 0], [0, 4, 2, 4, 0, 5, 4, 2], [4, 2, 0, 2, 4, 5, 7, 5], [0, 1, 2, 4, 2, 1, 0, -1]][this.motif || 0];
+    if (Math.random() < ldens * (light ? 0.3 : sec === 'pont' ? 0.6 : 1)) this.voice(t, mtof(note(deg + M[beat], loct)), ldur, ltype, lvol, L);
+    if (T.fx === 'tick') this.noiseBurst(t, 0.03, beat % 2 ? 2600 : 3800, 9, light ? 0.1 : 0.2, 'bandpass', L);
+    if (light) return;
+    if (T.fx === 'tom' && [0, 3, 4, 6].includes(beat)) this.tone(t, beat === 0 ? 95 : 140, 0.32, { vol: 0.16, dest: L, glide: 0.5 });
+    if (T.fx === 'snare') { if (beat % 4 === 0) this.tone(t, 120, 0.16, { vol: 0.2, dest: L, glide: 0.35 }); if (beat % 4 === 2) this.noiseBurst(t, 0.14, 1900, 0.7, 0.12, 'bandpass', L); }
+    if (T.fx === 'air' && beat === 4) this.noiseBurst(t, 1.6, 1200, 0.6, 0.035, 'bandpass', L);
+    if (T.fx === 'drip' && Math.random() < 0.16) this.tone(t, 900 + Math.random() * 900, 0.14, { vol: 0.07, dest: L, glide: 1.7 });
+  }
+  // moteur continu (diesel : ralenti grave ; Bâtisseurs : accord chantant) ; kind null = coupé
+  setEngine(kind, k) {
+    if (!this.ready) return; const C = this.ctx, t = this.now;
+    if (!this.eng) { const g = C.createGain(); g.gain.value = 0; const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 300; f.connect(g).connect(this.sfx); const os = [0, 1, 2].map(() => { const o = C.createOscillator(); o.connect(f); o.start(); return o; }); this.eng = { g, f, os, kind: '' }; }
+    const E = this.eng; if (kind && E.kind !== kind) { E.kind = kind; E.os.forEach(o => { o.type = kind === 'diesel' ? 'sawtooth' : 'triangle'; }); }
+    E.g.gain.setTargetAtTime(!kind ? 0 : kind === 'diesel' ? 0.05 + k * 0.05 : 0.02 + k * 0.05, t, 0.25); if (!kind) return;
+    const base = kind === 'diesel' ? 34 + k * 46 : 110 * (1 + k * 0.5); (kind === 'diesel' ? [1, 1.01, 2.02] : [1, 1.5, 2.005]).forEach((m, i) => E.os[i].frequency.setTargetAtTime(base * m, t, 0.2));
+    E.f.frequency.setTargetAtTime(kind === 'diesel' ? 220 + k * 500 : 900 + k * 900, t, 0.2);
+  }
   playStep(z, S, k, t, spb) {
     const sec = this.section(k);
     if (sec === 'silence') return; // vraie pause : on n'entend plus que l'ambiance et le train
@@ -135,14 +175,14 @@ export class AudioEngine {
       hub: [[0, 3, 4, 2], [0, 2, 3, 4], [2, 3, 0, 4], [0, 4, 2, 3]],
       western: [[0, 3, 4, 0], [0, 0, 3, 4], [3, 4, 0, 2], [0, 2, 3, 4]],
       gelure: [[0, 4, 3, 1], [0, 1, 0, 3], [3, 1, 4, 0], [0, 3, 1, 4]],
-      closed: [[0, 2, 0, 3], [0, 3, 2, 0], [2, 0, 3, 0], [0, 0, 2, 3]],
     };
-    const deg = PROGS[z][this.prog || 0][bar] + (sec === 'pont' ? 2 : 0);
+    const deg = (PROGS[z] || PROGS_X)[this.prog || 0][bar] + (sec === 'pont' ? 2 : 0);
     const note = (d, oct = 0) => S.root + S.scale[((d % 5) + 5) % 5] + 12 * (oct + Math.floor(d / 5));
     const L = this.layers[z];
     const light = sec === 'respiration'; // section aérée : nappe seule, quelques notes
+    if (THEMES[z]) this.themeStep(THEMES[z], L, note, deg, beat, bar, t, spb, light, sec);
     // nappe (une mesure sur deux pendant la respiration)
-    if (beat === 0 && (!light || bar % 2 === 0)) {
+    if (!THEMES[z] && beat === 0 && (!light || bar % 2 === 0)) {
       for (const d of [deg, deg + 2, deg + 4]) {
         const f = mtof(note(d, 0));
         for (const dt of [-7, 7]) this.tone(t, f, spb * 8.5, { type: z === 'gelure' || light ? 'sine' : 'sawtooth', vol: z === 'gelure' ? 0.045 : (light ? 0.03 : 0.016), attack: 0.8, dest: L, detune: dt });
@@ -159,7 +199,7 @@ export class AudioEngine {
       if (rnd < 0.35 * dens) this.tone(t, mtof(note(deg + Math.floor(Math.random() * 7), 2 + o)), 1.8, { vol: 0.045, dest: L });
     } else if (z === 'hub') {
       if (beat % 2 === 0 && rnd < 0.65 * dens) this.tone(t, mtof(note(deg + M[beat], 1 + o)), 0.9, { type: 'triangle', vol: 0.055, dest: L });
-    } else if (rnd < 0.2 * dens) this.tone(t, mtof(note(deg + Math.floor(Math.random() * 5), 1)), 1.2, { vol: 0.045, dest: L });
+    }
     if (light) return;
     // percussions liées à la vitesse du train (le train = instrument)
     if (this.intensity > 0.05) {

@@ -1,12 +1,16 @@
 import * as THREE from 'three';
-import { buildSteamLoco, buildDraisine, buildWagonModel } from '../world/models.js';
+import { buildSteamLoco, buildDraisine, buildWagonModel, buildDieselLoco, buildBuilderLoco } from '../world/models.js';
 import { t } from '../i18n.js';
 
 
 export const LOCOS = {
   draisine: { name: t('loco.draisine'), maxSpeed: 9, accel: 2.2, needsFuel: false },
   vapeur:   { name: t('loco.vapeur'), maxSpeed: 26, accel: 3.2, needsFuel: true },
+  diesel:   { name: t('loco.diesel'), maxSpeed: 38, accel: 4.8, needsFuel: false, tank: true },
+  batisseur:{ name: t('loco.batisseur'), maxSpeed: 55, accel: 7.5, needsFuel: false },
 };
+// améliorations de l'Atelier et événements de monde (partagés par le train local ; les trains distants n'en ont pas besoin)
+export const TRAIN_MODS = { speed: 1, brake: 1, cap: 1, surge: 1 };
 export const WAGON_TYPES = {
   charbon:  { name: t('wagon.charbon'), color: '#2a2a2a', price: 0 },
   stockage: { name: 'Wagon-stockage', color: '#7a4a24', price: 40 },
@@ -28,7 +32,7 @@ const gauss = (d, w) => Math.exp(-(d * d) / (w * w));
 const jointD = (x) => { const m = ((x % JOINT) + JOINT) % JOINT; return m > JOINT / 2 ? m - JOINT : m; };
 
 export function buildLoco(kind, tint = '#8b1e1e') {
-  const g = kind === 'draisine' ? buildDraisine() : buildSteamLoco(tint);
+  const g = kind === 'draisine' ? buildDraisine() : kind === 'diesel' ? buildDieselLoco(tint) : kind === 'batisseur' ? buildBuilderLoco() : buildSteamLoco(tint);
   return g;
 }
 export function buildWagon(type) { return buildWagonModel(type); }
@@ -50,7 +54,7 @@ export class Train {
     this.speed = 0; this.throttle = 0; this.brake = 0;
     this.pref = 0; // aiguillage : 0 = tout droit, -1 = à gauche, +1 = à droite (par rapport au sens de marche)
     this.mv = 1;   // sens de marche courant (+1 avant, -1 arrière)
-    this.coal = 0; this.water = 0; this.pressure = 0; this.maxCoal = 40; this.maxWater = 100;
+    this.coal = 0; this.water = 0; this.pressure = 0; this.fuel = 100;
     this.segs = []; this.vlen = 0;
     this.head = new THREE.Vector3(); this.headT = new THREE.Vector3(0, 0, 1);
     this.odometer = 0;
@@ -61,6 +65,10 @@ export class Train {
     this.placeAt(startNode);
   }
 
+  get maxCoal() { return Math.round(40 * TRAIN_MODS.cap); }
+  get maxWater() { return Math.round(100 * TRAIN_MODS.cap); }
+  get maxFuel() { return Math.round(100 * TRAIN_MODS.cap); }
+  get vmax() { return this.def.maxSpeed * (this.remote ? 1 : TRAIN_MODS.speed * TRAIN_MODS.surge); }
   // accès compatibles (arête / abscisse / sens de la tête)
   get edge() { return this.segs[0].e; }
   get s() { return this.segs[0].a; }
@@ -68,6 +76,7 @@ export class Train {
 
   setLoco(kind) {
     if (this.loco) this.root.remove(this.loco);
+    if (!LOCOS[kind]) kind = 'vapeur'; // loco inconnue (version plus récente en face)
     this.kind = kind; this.def = LOCOS[kind];
     this.loco = buildLoco(kind, this.tint); this.root.add(this.loco);
     if (this.segs.length) this.refit();
@@ -307,6 +316,7 @@ export class Train {
       wh.rotation.x += this.speed * dt / (wh.userData.r || 0.6) * locked + (drv ? this.slip * Math.sign(this.throttle) * dt * 14 : 0);
     }
     if (U.crank) this._rods(U);
+    U.tick?.(dt, this.speed);
     if (U.lever) U.lever.rotation.x = Math.sin((this.travel || 0) / 0.42 * 0.5) * 0.35;
     this.fireFlash = Math.max(0, (this.fireFlash || 0) - dt * 2.5);
     if (U.firebox) { U.firebox.scale.setScalar(0.6 + this.pressure / 120 + Math.random() * 0.1 + this.fireFlash * 0.4); U.firebox.material.emissiveIntensity = 2 + this.pressure / 50 + Math.random() * 0.6 + this.fireFlash * 8; }
@@ -401,6 +411,12 @@ export class Train {
       if (input?.pump) this.pumpPower = Math.min(1, (this.pumpPower || 0) + 0.35);
       this.pumpPower = Math.max(0, (this.pumpPower || 0) - dt * 0.6);
       thrust = this.throttle * this.pumpPower * d.accel * 2.2;
+    } else if (d.tank) {
+      // diesel : pas de corvée, un réservoir ; à sec, le moteur de secours permet toujours de rentrer
+      this.fuel = Math.max(0, Math.min(this.maxFuel, this.fuel) - dt * Math.abs(this.throttle) * 0.22);
+      thrust = this.throttle * d.accel; if (this.fuel <= 0 && Math.abs(this.speed) > 10) thrust = 0;
+    } else if (!d.needsFuel) {
+      thrust = this.throttle * d.accel; // loco des Bâtisseurs : portée par les huit rayons
     } else {
       // vapeur : pression = puissance ; charbon + eau la maintiennent
       const burning = this.coalInFire || 0;
@@ -417,9 +433,10 @@ export class Train {
     const slope = this.headT ? this.headT.y : 0;
     const load = 1 + this.wagons.length * 0.18;
     this.speed += (thrust / load - drag - slope * 9.8 * 0.6) * dt;
-    if (this.brake) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 12 * dt);
+    if (this.brake) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 12 * TRAIN_MODS.brake * dt);
     if (Math.abs(this.speed) < 0.05 && !thrust) this.speed = 0;
-    this.speed = Math.max(-d.maxSpeed * 0.5, Math.min(d.maxSpeed, this.speed));
+    const vm = this.vmax, over = Math.abs(this.speed) > vm; // fin d'un coup d'accélérateur : on redescend en douceur
+    this.speed = over ? Math.sign(this.speed) * Math.max(vm, Math.abs(this.speed) - 9 * dt) : Math.max(-vm * 0.5, this.speed);
     if (Math.abs(this.speed) > 0.05) this.mv = Math.sign(this.speed);
     this.advance(this.speed * dt);
     this.odometer += Math.abs(this.speed * dt);

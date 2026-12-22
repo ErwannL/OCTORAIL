@@ -20,6 +20,7 @@ export const PHENO_INFO = {
 };
 for (const k in PHENO_INFO) Object.assign(PHENO_INFO[k], { label: t('pheno.' + k + '.label'), msg: t('pheno.' + k + '.msg') });
 
+const Hypot = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export class Compass {
   constructor(el) {
     this.el = el; this.strip = el.querySelector('.cp-strip'); this.status = el.querySelector('.cp-status');
@@ -35,7 +36,7 @@ export class Compass {
   // bearing en degrés, convention: 0 = Est, 90 = Nord (comme les biomes)
   static bearing(from, to) { let a = Math.atan2(-(to.z - from.z), to.x - from.x) * 180 / Math.PI; return (a + 360) % 360; }
 
-  update(dt, { yaw, pos, hubFactor, biome, friends, objective, enabled }, onEvent) {
+  update(dt, { yaw, pos, hubFactor, biome, friends, objective, radar, enabled }, onEvent) {
     this.el.classList.toggle('hidden', !enabled);
     // direction regardée → bearing
     // la caméra regarde vers (-sin yaw, -cos yaw) en (x, z)
@@ -90,6 +91,9 @@ export class Compass {
     place('hub', Compass.bearing(src, { x: 0, z: 0 }) + (mirage ? 90 : 0));
     const dHub = Math.hypot(src.x, src.z); this.items.get('hub').innerHTML = `${t('cp.hub')} <small>${dHub > 80 ? Math.round(dHub) + ' m' : ''}</small>`;
     if (objective) { this.items.get('obj').innerHTML = `◆ <small>${Math.round(Math.hypot(objective.x - src.x, objective.z - src.z))} m</small>`; place('obj', Compass.bearing(src, objective)); } else this.items.get('obj').style.display = 'none';
+    // radar de l'Atelier : trouvaille et gisement les plus proches
+    for (const id of ['rad0', 'rad1']) { const r = radar?.[+id[3]], d = this.items.get(id) || this.item(id, '', 'radar');
+      if (r) { const h = `${r.icon} <small>${Math.round(Hypot(r.pos, src))} m</small>`; if (d.innerHTML !== h) d.innerHTML = h; place(id, Compass.bearing(src, r.pos)); } else d.style.display = 'none'; }
     // amis
     const seen = new Set();
     for (const f of friends) {

@@ -74,7 +74,7 @@ export class Player {
     if (want.lengthSq() > 0) want.normalize().multiplyScalar(this.charge > 0.12 ? 1.2 : sp);
     this.vel.x += (want.x - this.vel.x) * Math.min(1, dt * 12);
     this.vel.z += (want.z - this.vel.z) * Math.min(1, dt * 12);
-    this.vel.y -= 22 * dt;
+    this.vel.y -= 22 * (this.rules.gMul || 1) * dt;
     // --- saut : maintenir = les jambes deviennent des ressorts (charge), relâcher = bond
     const holdJ = input.a('jump');
     if (this.onGround && holdJ) {

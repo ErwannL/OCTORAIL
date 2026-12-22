@@ -17,7 +17,7 @@ function plateMat(key, w, h, draw) {
   }
   return plateCache.get(key);
 }
-function brassPlate(key, lines, w = 256, h = 96, bg = '#7d1a1a', fg = '#f2cf7a') {
+export function brassPlate(key, lines, w = 256, h = 96, bg = '#7d1a1a', fg = '#f2cf7a') {
   return plateMat(key, w, h, (x) => {
     x.fillStyle = '#c99a3c'; x.fillRect(0, 0, w, h); x.fillStyle = bg; x.fillRect(5, 5, w - 10, h - 10);
     x.strokeStyle = fg; x.lineWidth = 2; x.strokeRect(9, 9, w - 18, h - 18);
@@ -28,7 +28,7 @@ function brassPlate(key, lines, w = 256, h = 96, bg = '#7d1a1a', fg = '#f2cf7a')
 
 // ------------------------------------------------------------------ Roues à rayons (axe X)
 let _halo;
-function haloTex() {
+export function haloTex() {
   if (_halo) return _halo;
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32);
   r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.15, 'rgba(255,240,200,0.6)'); r.addColorStop(0.5, 'rgba(255,200,120,0.12)'); r.addColorStop(1, 'rgba(255,200,120,0)');
@@ -59,7 +59,7 @@ export function wheel(r = 0.75, { spokes = 12, paint = '#9c1f1f', counter = true
 // pose d'une roue sur le rail : bandage centré sur le champignon (voie : rails à ±0.75), boudin côté intérieur
 // (roue gauche en miroir), ordre ZYX pour que train.js puisse compenser le roulis de caisse (rotation.z) sans fausser la rotation de la roue
 export const RAIL_X = 0.75;
-function seatWheel(g, w, s, r, z, { drive = false, phase = 0 } = {}) {
+export function seatWheel(g, w, s, r, z, { drive = false, phase = 0 } = {}) {
   w.position.set(s * RAIL_X, r, z); w.scale.x = s; w.rotation.order = 'ZYX'; w.rotation.x = phase;
   w.userData.r = r; w.userData.drive = drive; w.userData.base = w.position.clone();
   g.add(w); return w;

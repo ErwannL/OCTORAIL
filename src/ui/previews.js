@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildSteamLoco, buildWagonModel } from '../world/vehicles.js';
+import { buildDieselLoco, buildBuilderLoco } from '../world/locos2.js';
 import { buildAvatarModel, buildSheriffModel } from '../world/characters.js';
 import { t } from '../i18n.js';
 
@@ -101,6 +102,20 @@ function emoji(ctx, e, x, y, size = 24, alpha = 1) {
 
 // ------------------------------------------------------------------ démos
 const DEMOS = {};
+
+// Locomotives de l'Atelier : passage à pleine vitesse, vues de trois quarts
+for (const [id, make, bg, v] of [['diesel', buildDieselLoco, '#16202e', 20], ['batisseur', buildBuilderLoco, '#131428', 32]]) DEMOS[id] = {
+  cap: t('pv.' + id),
+  build() {
+    const scene = mkScene(bg), cam = cam3(21); ground(scene, '#231d1c'); const tr = track(scene, 44), loco = make(); scene.add(loco);
+    const pf = puffs(scene, 12, '#cfd6e0'), ch = loco.userData.chimneys || [{ p: loco.userData.chimney, color: '#8a8f98' }];
+    return { scene, cam, update(tn, t) {
+      look(cam, [-21 + Math.sin(tn * PI * 2) * 2.5, 6, 13], [0, 2.3, 0]); tr.userData.scroll(-t * v % 1e3 + 1000);
+      loco.userData.wheels.forEach(w => { w.rotation.x = t * v * 1.4; }); loco.userData.tick?.(1 / FPS, v); loco.position.y = Math.sin(t * 34) * 0.012;
+      pf.forEach((m, i) => { const c = ch[i % ch.length], k = (t / T * 2.4 + i / pf.length) % 1; m.visible = true; m.material.color.set(c.color); m.position.set(c.p.x, c.p.y + k * 2.4, c.p.z - k * 9); m.scale.setScalar(0.15 + k * 0.6); m.material.opacity = 0.6 * (1 - k); });
+    } };
+  },
+};
 
 // 1. Locomotive à vapeur : roule, fumée, bielles, pelletée de charbon
 DEMOS.vapeur = {

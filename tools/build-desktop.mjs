@@ -3,7 +3,7 @@
 import { execSync } from 'node:child_process';
 import { cpSync, rmSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-const VERSION = process.env.OCTO_VERSION || '1.0.41';
+const VERSION = process.env.OCTO_VERSION || '1.0.45';
 const TOOLS = process.env.OUTILS || '/tmp/elec', STAGE = join(TOOLS, 'app'), ROOT = process.cwd();
 const sh = (c, cwd = ROOT) => execSync(c, { stdio: 'inherit', cwd });
 sh('npx vite build');

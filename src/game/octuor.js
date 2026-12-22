@@ -128,7 +128,7 @@ export function createOctuor(ctx) {
       }
       for (let i = 0; i < 8; i++) { const lit = i === 4 ? ctx.sheriffHome() : G[i] && st(i) === 'home', r = rays[i];
         r.lit += ((lit ? 1 : 0) - r.lit) * Math.min(1, dt * 1.5); r.m.material.opacity = r.lit * (0.22 + 0.06 * Math.sin(time * 2 + i)); r.m.visible = r.lit > 0.01; }
-      if (!finaleDone && homeCount() >= 8) { finaleDone = true; api.finale(); }
+      if (!finaleDone && homeCount() >= 8) { finaleDone = true; const S = ctx.S(); if (S.finaleSeen) for (const r of rays) r.m.scale.x = r.m.scale.z = 1.6; else { S.finaleSeen = true; ctx.push(); api.finale(); } }
     },
     arrive(i) {
       const g = G[i], S = ctx.S(); S.credits = (S.credits | 0) + 150; ctx.push();
@@ -138,6 +138,7 @@ export function createOctuor(ctx) {
       setTimeout(() => ctx.ui.say([{ who: t('oct.radio'), icon: '◈', color: '#ffb347', beep: 900, text: t('oct.ray', { n }) }, ...(codex ? [{ who: t('oct.memory'), icon: '✦', color: '#e9c46a', text: codex }] : [])]), 2500);
     },
     finale() { ctx.ui.say(HUB_LORE.finale.map(t => ({ who: 'OCTAVE', icon: '◈', color: '#ffb347', beep: 900, text: t }))); for (const r of rays) r.m.scale.x = r.m.scale.z = 1.6; },
+    homeCount,
     status() { return Object.fromEntries(Object.keys(G).map(i => [G[i].L.code, st(+i)])); },
   };
   return api;

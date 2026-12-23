@@ -58,13 +58,7 @@ Développement : `npm run dev` (Vite, port 5173) + `npm run server` dans un autr
 sudo bash site/installer.sh
 ```
 
-Le site tourne sur le port 80 et redémarre avec le serveur. Pour publier une nouvelle version : `git pull`, puis la même commande. Désinstaller : `sudo systemctl disable --now octorail-site`, puis supprimer `/opt/octorail-site` et `/etc/systemd/system/octorail-site.service`.
-
-Avec un nom de domaine en HTTPS, garder le site en local et mettre Caddy devant (`/etc/caddy/Caddyfile` : `mon-domaine.fr { reverse_proxy 127.0.0.1:8080 }`, sur trois lignes) :
-
-```bash
-sudo HOST=127.0.0.1 bash site/installer.sh 8080
-```
+Guide complet (pare-feu, HTTPS, mises à jour, dépannage) : [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md).
 
 Essai rapide sans installation : `node site/serveur.mjs` (port 8080).
 

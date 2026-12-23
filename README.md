@@ -50,6 +50,24 @@ Développement : `npm run dev` (Vite, port 5173) + `npm run server` dans un autr
 
 `?debug` dans l'URL donne 2000 crédits pour tester.
 
+## Site de téléchargement (serveur Linux)
+
+`site/` contient une page web qui propose `release/OCTORAIL.exe`. Il faut Node 18+ et systemd, rien à compiler. Depuis le dépôt, sur le serveur :
+
+```bash
+sudo bash site/installer.sh
+```
+
+Le site tourne sur le port 80 et redémarre avec le serveur. Pour publier une nouvelle version : `git pull`, puis la même commande. Désinstaller : `sudo systemctl disable --now octorail-site`, puis supprimer `/opt/octorail-site` et `/etc/systemd/system/octorail-site.service`.
+
+Avec un nom de domaine en HTTPS, garder le site en local et mettre Caddy devant (`/etc/caddy/Caddyfile` : `mon-domaine.fr { reverse_proxy 127.0.0.1:8080 }`, sur trois lignes) :
+
+```bash
+sudo HOST=127.0.0.1 bash site/installer.sh 8080
+```
+
+Essai rapide sans installation : `node site/serveur.mjs` (port 8080).
+
 ## Tests
 
 Le jeu doit être construit et servi sur le port 8787 (`npm start`), et Playwright installé. `node tools/v45-test.cjs [economie|trains|evenements|fin]` vérifie le contenu de la v45 dans le vrai jeu ; les autres `tools/*-test.cjs` couvrent collisions, caméra, voies et objets flottants.

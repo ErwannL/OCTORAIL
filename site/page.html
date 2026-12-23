@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCTORAIL — Télécharger le jeu</title>
+<meta name="description" content="Une aventure ferroviaire à jouer seul ou jusqu'à 8. Jeu gratuit pour Windows.">
+<link rel="icon" href="/icone.png">
+<style>
+:root { --encre: #f4e6cb; --doux: #cbb591; --laiton: #e2b45a; --nuit: #140e09; --bois: #21170f; color-scheme: dark; }
+* { box-sizing: border-box; } body { margin: 0; background: var(--nuit); color: var(--encre); font: 17px/1.6 system-ui, "Segoe UI", sans-serif; }
+h1, h2 { font-family: Rockwell, "Roboto Slab", "Bookman Old Style", Georgia, serif; line-height: 1.1; margin: 0; }
+header { min-height: min(760px, 88vh); display: grid; align-items: end; padding: 48px max(24px, calc(50vw - 540px)); background: linear-gradient(0deg, var(--nuit) 1%, #140e0900 34%), linear-gradient(75deg, #140e09e6 12%, #140e0900 62%), url(/img/western.jpg) 80% 60% / cover; }
+h1 { font-size: clamp(54px, 9vw, 104px); letter-spacing: -.01em; text-shadow: 0 4px 30px #000a; } h1 b { color: var(--laiton); font-weight: inherit; }
+header p { max-width: 34em; font-size: 20px; margin: 12px 0 26px; text-shadow: 0 1px 10px #000; }
+.dl { display: inline-block; padding: 17px 30px; border-radius: 10px; background: linear-gradient(#f0c56c, #c08a35); color: #241505; font-size: 20px; font-weight: 700; text-decoration: none; box-shadow: 0 4px 0 #7a5317; }
+.dl:hover { filter: brightness(1.08); } .dl:active { transform: translateY(3px); box-shadow: 0 1px 0 #7a5317; } a:focus-visible, summary:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.meta { display: block; margin-top: 16px; color: var(--doux); font-size: 15px; }
+main { max-width: 1128px; margin: auto; padding: 56px 24px; display: grid; gap: 64px; } h2 { font-size: 32px; margin-bottom: 20px; }
+.vues { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; } figure { margin: 0; } .vues img { display: block; width: 100%; height: auto; border-radius: 8px; } figcaption { margin-top: 8px; color: var(--doux); font-size: 15px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; } ol, ul { margin: 0; padding-left: 1.3em; } li { margin-bottom: 12px; } li::marker { color: var(--laiton); font-weight: 700; }
+details { background: var(--bois); border-radius: 8px; padding: 14px 18px; } summary { cursor: pointer; } code { overflow-wrap: anywhere; font-size: 14px; } a { color: var(--laiton); }
+footer { padding: 24px; text-align: center; color: var(--doux); font-size: 14px; }
+@media (max-width: 760px) { .vues, .cols { grid-template-columns: 1fr; } header { min-height: 78vh; } .dl { display: block; text-align: center; } }
+</style>
+</head>
+<body>
+<header><div>
+  <h1>OCTO<b>RAIL</b></h1>
+  <p>Huit voies, huit mondes, un seul réseau à rallumer. Prends les commandes de ton train, seul ou jusqu'à 8 joueurs.</p>
+  <a class="dl" href="/OCTORAIL.exe" download>Télécharger pour Windows</a>
+  <span class="meta">Version {{version}}, {{taille}} Mo, Windows 64 bits. Gratuit, sans installation.</span>
+</div></header>
+<main>
+  <section><h2>Le voyage</h2><div class="vues">
+    <figure><img src="/img/neon.jpg" width="1280" height="720" alt="Le train traverse la ville de néons" loading="lazy"><figcaption>Néon-Bas, la ville qui ne dort jamais</figcaption></figure>
+    <figure><img src="/img/gelure.jpg" width="1280" height="720" alt="Le train sort du tunnel creusé dans la vague gelée" loading="lazy"><figcaption>Gelure et son tsunami figé dans la glace</figcaption></figure>
+    <figure><img src="/img/colosse.jpg" width="1280" height="720" alt="Le diesel traverse les côtes géantes du Colosse" loading="lazy"><figcaption>Le Colosse, un monde posé sur un géant</figcaption></figure>
+  </div></section>
+  <div class="cols">
+    <section><h2>Lancer le jeu</h2><ol>
+      <li>Télécharge <b>OCTORAIL.exe</b> et range-le où tu veux.</li>
+      <li>Double-clique dessus. Il n'y a rien à installer.</li>
+      <li>Si Windows affiche « Windows a protégé votre ordinateur », clique sur <b>Informations complémentaires</b>, puis <b>Exécuter quand même</b>. Ce message apparaît parce que le jeu n'est pas signé.</li>
+      <li>Quand une nouvelle version sort, le jeu te propose de la télécharger au lancement.</li></ol></section>
+    <section><h2>Jouer à plusieurs</h2><ul>
+      <li>L'hôte choisit <b>Créer un salon</b> et donne son adresse à ses amis.</li>
+      <li>Les amis choisissent <b>Rejoindre un ami</b> et tapent cette adresse.</li>
+      <li>À distance, mettez-vous tous sur le même réseau Hamachi. Le <a href="/LISEZ-MOI.txt">guide complet</a> détaille les étapes.</li></ul></section>
+  </div>
+  <details><summary>Vérifier le fichier téléchargé</summary><p>Empreinte SHA-256 d'OCTORAIL.exe {{version}} :<br><code>{{sha256}}</code></p><p>Sous Windows, dans PowerShell : <code>Get-FileHash OCTORAIL.exe</code></p></details>
+</main>
+<footer>OCTORAIL {{version}}</footer>
+</body>
+</html>

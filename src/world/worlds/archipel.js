@@ -335,8 +335,9 @@ export function buildWorld(scene, terrain, net, ctx) {
     sheepIM = new THREE.InstancedMesh(vk.geo(), matV, sheep.length); sheepIM.castShadow = true; sheepIM.frustumCulled = false; scene.add(sheepIM);
   }
   const SHEEP = { r: 0.55, h: 1.2, speed: 2.5, tag: 'mouton' }; let sheepT = null;
-  const setSheep = (t) => { const dt = sheepT === null ? 0 : Math.min(0.1, Math.max(0, t - sheepT)); sheepT = t;
+  const setSheep = (t, cam) => { const dt = sheepT === null ? 0 : Math.min(0.1, Math.max(0, t - sheepT)); sheepT = t;
     sheep.forEach((o, i) => {
+      if (cam && o.x !== undefined && (o.x - cam.x) ** 2 + (o.z - cam.z) ** 2 > 260 * 260) return; // loin : troupeau figé (invisible à cette distance)
       const walk = Math.max(0, Math.sin(t * 0.25 + o.ph)), a = o.ph + (t * o.w + Math.cos(t * 0.25 + o.ph) * o.w * 4), tx = o.cx + Math.cos(a) * o.R, tz = o.cz + Math.sin(a) * o.R, ag = o.ag ||= {}; follow(ag, tx, tz, dt, SHEEP); const x = ag.x, z = ag.z; // contourne rochers et clôtures (walker.js)
       const ry = Math.atan2(-(Math.cos(a)), -Math.sin(a)) + (o.w < 0 ? PI : 0), y = ag.y - 0.04 + walk * Math.abs(Math.sin(t * 6 + i)) * 0.06;
       o.x = x; o.z = z; o.y = y;
@@ -416,7 +417,7 @@ export function buildWorld(scene, terrain, net, ctx) {
       whale.position.set(wx, WC.y + Math.sin(t * 0.2) * 8, wz); whale.rotation.set(Math.sin(t * 0.2 + 1) * 0.05, Math.atan2(-Math.sin(wa), Math.cos(wa) * 0.9) , Math.sin(t * 0.11) * 0.06);
       whaleTail.rotation.x = Math.sin(t * 0.9) * 0.35;
       // moutons
-      setSheep(t);
+      setSheep(t, camPos);
       // Facteur Plumet : huit lent entre les îles
       const ba = t * 0.035; balloon.position.set(BC.x + Math.sin(ba) * BC.r * 0.5, 0, BC.z + Math.sin(ba * 2) * BC.r * 0.9);
       balloon.position.y = hAt(balloon.position.x, balloon.position.z) + 62 + Math.sin(t * 0.5) * 3; balloon.rotation.y = t * 0.05; balloon.rotation.z = Math.sin(t * 0.7) * 0.03;

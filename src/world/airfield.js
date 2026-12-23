@@ -28,7 +28,10 @@ export function createAirField(scene, steps = 48) {
         float t0 = 1e9, t1 = -1e9;
         if (hon > 0.5) { vec2 s = sph(ro, rd, hc, hr + k * 0.3); t0 = min(t0, s.x); t1 = max(t1, s.y); }
         if (ton > 0.5) { vec2 s = sph(ro, rd, tc, max(max(tr.x, tr.y), tr.z) + k * 0.3); t0 = min(t0, s.x); t1 = max(t1, s.y); }
-        if (ton > 0.5 && hon > 0.5) { vec3 m = (hc + tc) * 0.5; vec2 s = sph(ro, rd, m, length(hc - tc) * 0.5 + k); t0 = min(t0, s.x); t1 = max(t1, s.y); }
+        // col de fusion : seulement quand les deux bulles sont assez proches pour se rejoindre (sinon cette sphère couvrirait
+        // la moitié de la carte et chaque pixel ferait la marche complète)
+        float tR = max(max(tr.x, tr.y), tr.z);
+        if (ton > 0.5 && hon > 0.5 && length(hc - tc) < hr + tR + k) { vec3 m = (hc + tc) * 0.5; vec2 s = sph(ro, rd, m, length(hc - tc) * 0.5 + k); t0 = min(t0, s.x); t1 = max(t1, s.y); }
         t0 = max(t0, 0.0); if (t1 < t0) discard;
         float t = t0, d0 = F(ro + rd * t), inside = d0 < 0.0 ? -1.0 : 1.0; bool hit = false;
         for (int i = 0; i < 90; i++) { if (float(i) >= steps) break; float d = F(ro + rd * t) * inside; if (d < 0.05) { hit = true; break; } t += max(d * 0.95, 0.25 + t * 0.004); if (t > t1) break; }

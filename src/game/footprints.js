@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+const UP = new THREE.Vector3(0, 1, 0);
 import { sectorIndex } from '../world/biomes.js';
 
 // Traces de pas : petites empreintes posées au sol (sable, neige), qui s'effacent lentement.
@@ -22,7 +23,7 @@ export class Footprints {
     let dirty = false;
     for (let k = 0; k < this.max; k++) if (this.life[k] > 0) {
       this.life[k] -= dt;
-      if (this.life[k] < 4) { const f = Math.max(0, this.life[k] / 4), q = this.pos; this._q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), q[k * 4 + 3]); this._p.set(q[k * 4], q[k * 4 + 1], q[k * 4 + 2]); this._s.set(f, 1, f); this._m.compose(this._p, this._q, this._s); this.mesh.setMatrixAt(k, this._m); this._s.set(1, 1, 1); dirty = true; }
+      if (this.life[k] < 4) { const f = Math.max(0, this.life[k] / 4), q = this.pos; this._q.setFromAxisAngle(UP, q[k * 4 + 3]); this._p.set(q[k * 4], q[k * 4 + 1], q[k * 4 + 2]); this._s.set(f, 1, f); this._m.compose(this._p, this._q, this._s); this.mesh.setMatrixAt(k, this._m); this._s.set(1, 1, 1); dirty = true; }
     }
     const P = player.pos, moving = Math.hypot(player.vel.x, player.vel.z);
     if (player.mode === 'foot' && player.onGround && moving > 0.5 && Math.hypot(P.x, P.z) > 48) {
@@ -34,7 +35,7 @@ export class Footprints {
         const x = P.x + sx, z = P.z + sz, y = this.terrain.heightAt(x, z);
         if (Math.abs(y - P.y) < 0.6) { // seulement sur le sol naturel (pas sur les quais / planchers)
           const snow = sectorIndex(x, z) === 5;
-          this._q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw); this._p.set(x, y + 0.02, z);
+          this._q.setFromAxisAngle(UP, yaw); this._p.set(x, y + 0.02, z);
           this._m.compose(this._p, this._q, this._s); this.mesh.setMatrixAt(this.i, this._m); this.pos.set([x, y + 0.02, z, yaw], this.i * 4);
           this.life[this.i] = snow ? 40 : 22; this.alpha[this.i] = 1; this.i = (this.i + 1) % this.max;
           this.mesh.instanceMatrix.needsUpdate = true; dirty = true;

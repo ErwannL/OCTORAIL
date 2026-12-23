@@ -7,13 +7,15 @@ import * as THREE from 'three';
 //  - dynamic : fournisseurs de corps mobiles (trains), recalculés à chaque appel de resolve.
 //  - Flag `cam` : la caméra (blocked(..., true)) ignore les colliders avec cam === false. Par défaut, tout
 //    cercle de rayon < 1,5 m a cam:false (poteaux, cactus, arbres fins, lampadaires…) pour ne pas faire sauter la caméra.
+// clé numérique de cellule (une chaîne « i,j » par appel coûtait une allocation à chaque requête de collision)
+const ck = (i, j) => (i + 32768) * 65536 + (j + 32768), EMPTY = Object.freeze([]);
 const CELL = 16, MARGIN = 1.2; // marge : un collider déborde dans les cellules voisines pour que le joueur (r~0,4) ne le rate pas
 class Colliders {
   constructor() { this.grid = new Map(); this.list = []; this.dynamic = []; this.stepMax = 0.95; this._dyn = []; }
   _ins(c, minX, minZ, maxX, maxZ) {
     minX -= MARGIN; minZ -= MARGIN; maxX += MARGIN; maxZ += MARGIN;
     for (let i = Math.floor(minX / CELL); i <= Math.floor(maxX / CELL); i++) for (let j = Math.floor(minZ / CELL); j <= Math.floor(maxZ / CELL); j++) {
-      const k = i + ',' + j; if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(c);
+      const k = ck(i, j); if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(c);
     }
     this.list.push(c);
   }
@@ -54,7 +56,7 @@ class Colliders {
     }
     return n;
   }
-  near(x, z) { return this.grid.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)) || []; }
+  near(x, z) { return this.grid.get(ck(Math.floor(x / CELL), Math.floor(z / CELL))) || EMPTY; }
   _inside(c, x, z, m = 0) {
     if (c.t === 0) return Math.hypot(x - c.x, z - c.z) < c.r + m;
     const dx = x - c.x, dz = z - c.z; return Math.abs(dx * c.c - dz * c.s) < c.hx + m && Math.abs(dx * c.s + dz * c.c) < c.hz + m;
@@ -170,9 +172,9 @@ export function vehicleTop(m, x, z, r = 0) {
 }
 
 // Piliers solides pour le joueur (arbres…) : cercles verticaux de bas en haut, lus par Player (grille de 16 m)
-export const PILLARS = { cells: new Map(), add(x, z, r) { const k = Math.floor(x / 16) + ',' + Math.floor(z / 16); if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push([x, z, r]); },
+export const PILLARS = { cells: new Map(), add(x, z, r) { const k = ck(Math.floor(x / 16), Math.floor(z / 16)); if (!this.cells.has(k)) this.cells.set(k, []); this.cells.get(k).push([x, z, r]); },
   // corps mobiles (gardiens de l'Octuor…) : cercle suivant obj.position, ignoré si l'objet est caché
   bodies: [], addBody(obj, r) { this.bodies.push([obj, r]); },
   hit(x, z, rad) { for (const [o, r] of this.bodies) if (o.visible !== false && o.parent && Math.hypot(x - o.position.x, z - o.position.z) < r + rad) return true;
-    const cx = Math.floor(x / 16), cz = Math.floor(z / 16); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = this.cells.get((cx + i) + ',' + (cz + j)); if (l) for (const [px, pz, r] of l) if (Math.hypot(x - px, z - pz) < r + rad) return true; } return false; } };
+    const cx = Math.floor(x / 16), cz = Math.floor(z / 16); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = this.cells.get(ck(cx + i, cz + j)); if (l) for (const [px, pz, r] of l) if (Math.hypot(x - px, z - pz) < r + rad) return true; } return false; } };
 if (typeof window !== 'undefined') window.__PILLARS = PILLARS;

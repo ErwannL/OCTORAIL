@@ -10,6 +10,7 @@ const { chromium } = require('playwright');
   await p.reload({ waitUntil: 'load', timeout: 180000 });
   await p.evaluate(() => document.getElementById('play-solo').click());
   await p.waitForFunction(() => window.__oct && __oct.train, null, { timeout: 180000 });
+  await p.waitForFunction(() => __oct.VOX.ready, null, { timeout: 900000 }); // collision construite en tâche de fond : attendre toutes les zones
   const res = await p.evaluate(() => {
     const o = __oct, P = o.player, cam = o.camera, T = o.THREE;
     const regions = [{ n: 'Moyeu', x: 12, z: 3 }, { n: 'Western pentes', x: -700, z: 60 }, { n: 'Western mesas', x: -1000, z: -90 }, { n: 'Ville', x: o.western.pedestal.x + 40, z: o.western.pedestal.z }, { n: 'Gelure', x: -620, z: 380 }];

@@ -121,10 +121,11 @@ export function createOctuor(ctx) {
             if (tr.head && tr.head.distanceTo(g.pedPos) < 70 && Math.abs(tr.speed) < 3) { setSt(i, 'home'); api.arrive(i); } }
         } else if (s === 'home') { g.robot.position.copy(g.pedPos); g.robot.position.y += g.ped.userData.top ?? 0.56; g.robot.quaternion.copy(g.ped.quaternion); }
         else if (s === 'free') { /* attend au bord de la voie */ }
-        g.robot.userData.update?.(dt, time, state);
+        // visibilité d'abord : l'animation (rig + déformation des maillages sommet par sommet) n'est calculée qu'à portée de vue
+        const dCam = g.robot.position.distanceTo(ctx.camPos()), vis = dCam < 900; g.robot.visible = vis;
+        if (dCam < 320 || s === 'carried') g.robot.userData.update?.(dt, time, state);
         if (g.beacon) { g.beacon.visible = s === 'lost' || s === 'free'; g.beacon.position.set(g.robot.position.x, g.robot.position.y + 160, g.robot.position.z); g.beacon.material.opacity = 0.22 + 0.12 * Math.sin(time * 2 + i); }
-        g.ped.userData.setLit?.(s === 'home'); g.ped.userData.update?.(dt, time);
-        const vis = g.robot.position.distanceTo(ctx.camPos()) < 900; g.robot.visible = vis;
+        g.ped.userData.setLit?.(s === 'home'); if (g.ped.position.distanceTo(ctx.camPos()) < 320) g.ped.userData.update?.(dt, time);
       }
       for (let i = 0; i < 8; i++) { const lit = i === 4 ? ctx.sheriffHome() : G[i] && st(i) === 'home', r = rays[i];
         r.lit += ((lit ? 1 : 0) - r.lit) * Math.min(1, dt * 1.5); r.m.material.opacity = r.lit * (0.22 + 0.06 * Math.sin(time * 2 + i)); r.m.visible = r.lit > 0.01; }

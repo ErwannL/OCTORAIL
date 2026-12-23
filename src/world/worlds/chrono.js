@@ -17,11 +17,13 @@ const LORE = WORLD_LORE.find(w => w.id === 'chrono');
 
 // ---------- utilitaires ----------
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
-function M4(x, y, z, ry = 0, s = 1, rx = 0, rz = 0) {
+function M4(x, y, z, ry = 0, s = 1, rx = 0, rz = 0, out = new THREE.Matrix4()) {
   _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ'));
-  const sc = Array.isArray(s) ? s : [s, s, s];
-  return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q, _s.set(sc[0], sc[1], sc[2]));
+  return Array.isArray(s) ? out.compose(_v.set(x, y, z), _q, _s.set(s[0], s[1], s[2])) : out.compose(_v.set(x, y, z), _q, _s.set(s, s, s));
 }
+// même chose dans une matrice de travail (mises à jour par image : aucune allocation)
+const _mw = new THREE.Matrix4();
+const M4w = (x, y, z, ry = 0, s = 1, rx = 0, rz = 0) => M4(x, y, z, ry, s, rx, rz, _mw);
 // Un Kit -> un InstancedMesh par matériau (mêmes matrices)
 function instKit(scene, kit, list, { shadow = true } = {}) {
   const out = [];
@@ -391,7 +393,7 @@ export function buildWorld(scene, terrain, net, ctx) {
       if (L && camPos.distanceTo(reg.center) < 1600) {
         reg.dials.forEach((d, i) => { const t = (i === 2 ? time : localT) * d.speed * PI * 2 + d.ph; d.mm.rotation.z = -t; d.hh.rotation.z = -t / 12 - i * 1.3; });
         reg.pend.rotation.z = Math.sin(localT * 1.05) * 0.2;
-        if (reg.gears) { reg.gearSpots.forEach((g, i) => { reg.gears.setMatrixAt(i, M4(g.p.x, g.p.y, g.p.z, g.a, g.r, 0, localT * 0.15 * g.sp)); }); reg.gears.instanceMatrix.needsUpdate = true; }
+        if (reg.gears) { reg.gearSpots.forEach((g, i) => { reg.gears.setMatrixAt(i, M4w(g.p.x, g.p.y, g.p.z, g.a, g.r, 0, localT * 0.15 * g.sp)); }); reg.gears.instanceMatrix.needsUpdate = true; }
         const gs = reg.glass, cyc = (time % 45) / 45;   // 42 s d'écoulement puis 3 s de retournement
         if (cyc < 42 / 45) { const f = cyc / (42 / 45); gs.top.scale.set(Math.max(0.05, Math.sqrt(1 - f)), Math.max(0.05, 1 - f), Math.max(0.05, Math.sqrt(1 - f))); gs.bot.scale.set(Math.max(0.05, Math.sqrt(f)), Math.max(0.05, f), Math.max(0.05, Math.sqrt(f))); gs.stream.visible = f < 0.98; gs.hg.rotation.z = 0; }
         else { const f = (cyc - 42 / 45) / (3 / 45); gs.hg.rotation.z = f * PI; gs.stream.visible = false; if (f > 0.97) { gs.top.scale.set(1, 1, 1); gs.bot.scale.set(0.05, 0.05, 0.05); } }
@@ -401,7 +403,7 @@ export function buildWorld(scene, terrain, net, ctx) {
         const im = reg.birds[0];
         cuckoos.forEach((c, i) => { const ct = (time + c.ph) % 9; let o = 0; if (ct < 2.2) o = Math.min(1, ct / 0.25) * Math.min(1, (2.2 - ct) / 0.3);
           const bob = o > 0.9 ? Math.abs(Math.sin(ct * 14)) * 0.12 : 0;
-          const m = M4(c.x + Math.sin(c.yaw) * (0.35 + o * 0.6), c.y + 4.15 + bob, c.z + Math.cos(c.yaw) * (0.35 + o * 0.6), c.yaw, o > 0.02 ? 1 : 0.001, -bob * 2);
+          const m = M4w(c.x + Math.sin(c.yaw) * (0.35 + o * 0.6), c.y + 4.15 + bob, c.z + Math.cos(c.yaw) * (0.35 + o * 0.6), c.yaw, o > 0.02 ? 1 : 0.001, -bob * 2);
           reg.birds.forEach(b => b.setMatrixAt(i, m));
           if (o > 0.95 && ct > 0.4 && ct < 0.45) { tmp.set(c.x, c.y + 4.4, c.z); if (tmp.distanceTo(camPos) < 120 && ctx.sparks) for (let s = 0; s < 4; s++) ctx.sparks.emit(tmp, tmp2.set((Math.random() - 0.5) * 2, 1.5, (Math.random() - 0.5) * 2), { life: 0.8, size: 0.25, color: '#ffe08a' }); }
         });
@@ -422,12 +424,12 @@ export function buildWorld(scene, terrain, net, ctx) {
         for (const e of echoes) { const c = (time + e.ph) % 14; let s; if (c < 10) s = c / 10; else s = 1 - (c - 10) / 4; // marche 10 s, rembobine 4 s
           const x = e.x + e.dx * (s - 0.5) * e.len, z = e.z + e.dz * (s - 0.5) * e.len, back = c >= 10;
           const yaw = Math.atan2(e.dx, e.dz) + (back ? 0 : 0), flick = back && Math.random() < 0.25 ? 0.0001 : 1;
-          echoIM.setMatrixAt(n++, M4(x, H0(x, z) + Math.abs(Math.sin(time * (back ? 14 : 6))) * 0.05, z, yaw, flick, 0, Math.sin(time * 6) * 0.05)); }
+          echoIM.setMatrixAt(n++, M4w(x, H0(x, z) + Math.abs(Math.sin(time * (back ? 14 : 6))) * 0.05, z, yaw, flick, 0, Math.sin(time * 6) * 0.05)); }
         // écho personnel : le joueur, 2,5 s en retard
         if (onFoot && inSector(pl.pos.x, pl.pos.z)) { trail.push([time, pl.pos.x, pl.pos.y, pl.pos.z]); while (trail.length && trail[0][0] < time - 2.5) { var old = trail.shift(); } const o = old || trail[0];
           const mv = trail.length > 1 ? Math.hypot(trail[trail.length - 1][1] - o[1], trail[trail.length - 1][3] - o[3]) : 0;
-          echoIM.setMatrixAt(n, M4(o[1], o[2], o[3], trail.length > 1 ? Math.atan2(trail[1][1] - o[1], trail[1][3] - o[3]) : 0, mv > 0.8 ? 1 : 0.0001)); }
-        else { trail.length = 0; echoIM.setMatrixAt(n, M4(0, -999, 0, 0, 0.0001)); }
+          echoIM.setMatrixAt(n, M4w(o[1], o[2], o[3], trail.length > 1 ? Math.atan2(trail[1][1] - o[1], trail[1][3] - o[3]) : 0, mv > 0.8 ? 1 : 0.0001)); }
+        else { trail.length = 0; echoIM.setMatrixAt(n, M4w(0, -999, 0, 0, 0.0001)); }
         echoIM.instanceMatrix.needsUpdate = true; echoM.opacity = 0.3 + Math.sin(time * 3) * 0.08; }
       // --- Zones lentes / rembobinage (particules)
       reg.zoneMats.ringM.opacity = 0.4 + Math.sin(time * (w > 0 ? 1.5 : -4)) * 0.2;

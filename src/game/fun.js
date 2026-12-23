@@ -9,6 +9,8 @@
 import * as THREE from 'three';
 import { t } from '../i18n.js';
 import { mulberry } from '../util/noise.js';
+import { STAGES } from './state.js';
+const FIND = STAGES.findIndex(s => s.id === 'find');
 
 const STATION_KINDS = { hub: 'fun.st.hub', terminus: 'fun.st.term', spur: 'fun.st.spur' };
 const COMBO_WINDOW = 6;       // s entre deux anneaux pour garder la chaîne
@@ -91,7 +93,7 @@ export function createFun(ctx) {
   // ---------------------------------------------------------------- état
   const rec = () => (S().funRec ||= { combo: 0, rings: 0, jobs: 0, perfect: 0, best: {} });
   let combo = 0, comboT = 0, pending = 0, boost = 0, fovAdd = 0, popT = 0;
-  let job = null, jobCool = 3, offered = null, whistledAt = -99;
+  let job = null, jobCool = 3, offered = null, offeredAt = -999, whistledAt = -99;
   let gold = null, goldT = 90 + Math.random() * 90, goldMesh = null;
   let hudT = 0, clock = 0, lastFov = null;
 
@@ -139,7 +141,7 @@ export function createFun(ctx) {
     const kinds = ['parcel', 'pass', 'letter', 'crate'], kind = kinds[Math.floor(Math.random() * kinds.length)];
     const time = Math.round(d * 1.7 / v + 50), reward = Math.round((25 + d * 0.09) * (tr.kind === 'draisine' ? 1.25 : 1));
     job = { from, to, kind, time, left: time, reward, d, t0: clock };
-    offered = from;
+    offered = from; offeredAt = clock;
     ui.toast(t('fun.job.' + kind, { to: to.name, time: fmt(time), r: reward }), true);
     audio.pickup?.();
   }
@@ -156,7 +158,7 @@ export function createFun(ctx) {
     R.jobs++;
     ctx.addCredits(pay, t('fun.delivered', { to: job.to.name }) + (extras.length ? ' · ' + extras.join(' · ') : ''));
     if (!late) audio.fanfare?.();
-    offered = job.to; job = null; jobCool = 5;
+    job = null; jobCool = 5; // on peut enchaîner depuis la gare d'arrivée
   }
   function updateJobs(dt, tr, driving) {
     if (!driving || !tr.head) return;
@@ -172,7 +174,11 @@ export function createFun(ctx) {
     jobCool -= dt;
     if (jobCool > 0 || !still) return;
     const s = nearestStation(tr.head, 34);
-    if (s) offerJob(s, tr);
+    // pas de nouvelle offre dans la gare où l'on vient d'en recevoir une (2 min) ; pas d'offre au Moyeu tant que la
+    // quête de départ n'est pas lancée (la boussole doit guider le nouveau joueur vers l'Ouest, pas vers un colis)
+    if (!s || (s === offered && clock - offeredAt < 120)) return;
+    if ((S().stage | 0) < FIND && Math.hypot(s.pos.x, s.pos.z) < 150) return;
+    offerJob(s, tr);
   }
 
   // ---------------------------------------------------------------- wagon d'or fugueur
@@ -273,7 +279,8 @@ export function createFun(ctx) {
       updateFeel(dt, tr, driving);
     },
     // cible pour la boussole : livraison en cours, sinon wagon d'or
-    target() { return job ? job.to.pos : (gold?.pos || null); },
+    // à pied : rien (la boussole revient à l'objectif de la quête)
+    target() { if (player.mode !== 'cab') return null; return job ? job.to.pos : (gold?.pos || null); },
     // debug / tests
     get state() { return { rings: rings.length, ringsLeft: rings.filter(r => r.gone <= 0).length, combo, pending, boost, job, gold, stations: stations?.length }; },
     rings: () => rings, stations: () => stations, spawnGold: () => spawnGold(train()), collect,

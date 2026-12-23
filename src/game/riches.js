@@ -50,9 +50,10 @@ const hash = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.
 
 export function createRiches({ scene, terrain, net, sparks, audio, ui, S, push, hasRoom, stash, fullMsg }) {
   const sets = {};
-  for (const R of RICHES) {
-    if (!GEO[R.key]) continue;
-    const rnd = mulberry(9000 + R.w * 31), list = [], edges = net.edges.filter(e => e.biome === R.w && e.pts.length > 12);
+  // Placement : seulement quand la collision géométrique est complète (calculée en tâche de fond), pour ne rien poser dans un mur ;
+  // tirage déterministe sur des données complètes = mêmes gisements, mêmes indices chez tous les joueurs.
+  function place({ R, list, mesh, glowM }) {
+    const rnd = mulberry(9000 + R.w * 31), edges = net.edges.filter(e => e.biome === R.w && e.pts.length > 12);
     for (let tries = 0; list.length < PER_WORLD && tries < 4000 && edges.length; tries++) {
       const e = edges[Math.floor(rnd() * edges.length)], k = 2 + Math.floor(rnd() * (e.pts.length - 4)), p = e.pts[k], a = e.pts[k - 2], b = e.pts[k + 2];
       const nx = -(b.z - a.z), nz = b.x - a.x, L = Math.hypot(nx, nz) || 1, off = (rnd() < 0.5 ? -1 : 1) * (7 + rnd() * 13);
@@ -62,12 +63,16 @@ export function createRiches({ scene, terrain, net, sparks, audio, ui, S, push, 
       if (list.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < 14 * 14)) continue;
       list.push({ x, y, z, ph: rnd() * 10, yaw: rnd() * 6, sc: 0.9 + rnd() * 0.45, hp: 1, alive: true, pos: new THREE.Vector3(x, y, z), show: 1 });
     }
-    const mesh = new THREE.InstancedMesh(GEO[R.key](), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25, flatShading: true, emissive: R.color, emissiveIntensity: 0.16 }), Math.max(1, list.length));
-    // colonne de lueur discrète : on repère un gisement depuis la cabine
-    const glowM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.02, 0.26, 7, 8, 1, true).translate(0, 3.5, 0), new THREE.MeshBasicMaterial({ color: R.color, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), Math.max(1, list.length));
-    for (const m of [mesh, glowM]) { m.count = list.length; m.frustumCulled = false; Object.assign(m.userData, { noCollide: true, noCull: true, noChunk: true }); scene.add(m); }
-    mesh.name = 'riche-' + R.key; sets[R.key] = { R, list, mesh, glowM };
+    mesh.count = glowM.count = list.length;
     if (list.length < PER_WORLD / 2) console.warn('Richesses : peu de place pour', R.key, list.length);
+  }
+  for (const R of RICHES) {
+    if (!GEO[R.key]) continue;
+    const list = [], mesh = new THREE.InstancedMesh(GEO[R.key](), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25, flatShading: true, emissive: R.color, emissiveIntensity: 0.16 }), PER_WORLD);
+    // colonne de lueur discrète : on repère un gisement depuis la cabine
+    const glowM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.02, 0.26, 7, 8, 1, true).translate(0, 3.5, 0), new THREE.MeshBasicMaterial({ color: R.color, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), PER_WORLD);
+    for (const m of [mesh, glowM]) { m.count = 0; m.frustumCulled = false; Object.assign(m.userData, { noCollide: true, noCull: true, noChunk: true }); scene.add(m); }
+    mesh.name = 'riche-' + R.key; sets[R.key] = { R, list, mesh, glowM };
   }
 
   // position / taille selon la « règle » du monde
@@ -134,5 +139,6 @@ export function createRiches({ scene, terrain, net, sparks, audio, ui, S, push, 
     nearest(pos) { let b = null, bd = 1e9; for (const st of Object.values(sets)) for (const o of st.list) if (o.alive) { const d = (o.x - pos.x) ** 2 + (o.z - pos.z) ** 2; if (d < bd) { bd = d; b = { pos: o.pos, icon: st.R.icon }; } } return b; },
     take,
   };
-  api.sync(); return api;
+  VOX.whenReady().then(() => { for (const st of Object.values(sets)) place(st); done = false; api.ready = true; api.sync(); });
+  return api;
 }

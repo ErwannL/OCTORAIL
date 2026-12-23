@@ -87,7 +87,7 @@ const PARTS = {
     const errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.addInitScript(s => { localStorage.setItem('octorail-lang', 'fr'); if (!localStorage.getItem('octorail-save-v1')) { localStorage.setItem('octorail-save-v1', s); localStorage.setItem('octorail-settings-v2', JSON.stringify({ quality: 'bas' })); } }, JSON.stringify(save));
     await p.goto(URL_, { waitUntil: 'load' }); await p.evaluate(() => document.getElementById('play-solo').click());
-    await p.waitForFunction(() => window.__oct && __oct.train && window.__octuor && window.__events); await p.waitForTimeout(2600);
+    await p.waitForFunction(() => window.__oct && __oct.train && window.__octuor && window.__events && __oct.VOX.ready && __oct.riches.ready); await p.waitForTimeout(2600);
     try { await run(p, ok); } catch (e) { ok('exception', false, e.message.slice(0, 400)); }
     ok('aucune erreur JavaScript', !errs.length, errs.slice(0, 3).join(' | ')); await c.close();
   }

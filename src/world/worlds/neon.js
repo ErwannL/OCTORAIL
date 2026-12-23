@@ -9,6 +9,8 @@ import { t } from '../../i18n.js';
 const PI = Math.PI, AX = PI / 4;
 const LORE = WORLD_LORE.find(w => w.id === 'neon');
 const NEON = ['#ff2bd6', '#2bf0ff', '#ffb030', '#7cff4a', '#8a5bff'];
+// couleurs pré-analysées : Color.set('#…') relit la chaîne à chaque appel (coûteux dans les boucles par image)
+const CC = new Map(), cc = (h) => { let c = CC.get(h); if (!c) CC.set(h, c = new THREE.Color(h)); return c; };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 const M4 = (x, y, z, ry = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), typeof s === 'number' ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s));
 
@@ -260,15 +262,15 @@ export function buildWorld(scene, terrain, net, ctx) {
       }
       // voies fantômes : balayage lumineux pendant les 8 s qui suivent minuit puis lueur qui respire
       const sweep = ph * 60;
-      ghostSegs.forEach((s, i) => { let k = 0; if (s.on) k = sweep < 8 ? Math.max(0, 1 - Math.abs(sweep / 8 - s.ph) * 3) + 0.3 * (sweep / 8) : 0.35 + 0.25 * Math.sin(time * 2 + s.ph * 6); ghosts.setColorAt(i, _c.set(s.col || '#000').multiplyScalar(k)); });
+      ghostSegs.forEach((s, i) => { let k = 0; if (s.on) k = sweep < 8 ? Math.max(0, 1 - Math.abs(sweep / 8 - s.ph) * 3) + 0.3 * (sweep / 8) : 0.35 + 0.25 * Math.sin(time * 2 + s.ph * 6); ghosts.setColorAt(i, _c.copy(cc(s.col || '#000')).multiplyScalar(k)); });
       ghosts.instanceColor.needsUpdate = true;
 
       // fenêtres-pensées (rafraîchies 10×/s), orage de calcul juste après minuit
       winT += dt;
       if (winT > 0.1 && camD < 1400) { winT = 0; const storm = sweep < 6;
-        winList.forEach((w, i) => { const v = Math.sin(time * (storm ? 9 : 1.3) + w.ph * 3 + w.y * 0.15) * 0.5 + 0.5; _c.set(storm ? NEON[(i + Math.floor(time * 6)) % 3] : (v > 0.8 ? '#ff2bd6' : '#2bf0ff')).multiplyScalar(v > 0.35 ? 0.12 + v * 0.3 : 0.03); wins.setColorAt(i, _c); });
+        winList.forEach((w, i) => { const v = Math.sin(time * (storm ? 9 : 1.3) + w.ph * 3 + w.y * 0.15) * 0.5 + 0.5; _c.copy(cc(storm ? NEON[(i + Math.floor(time * 6)) % 3] : (v > 0.8 ? '#ff2bd6' : '#2bf0ff'))).multiplyScalar(v > 0.35 ? 0.12 + v * 0.3 : 0.03); wins.setColorAt(i, _c); });
         wins.instanceColor.needsUpdate = true;
-        const v2 = Math.sin(time * (storm ? 12 : 1.1)) * 0.5 + 0.5; winMat.color.set(storm ? NEON[Math.floor(time * 6) % 3] : '#2bf0ff').lerp(_c.set('#ff2bd6'), storm ? 0 : v2).multiplyScalar(0.35 + 0.4 * v2); }
+        const v2 = Math.sin(time * (storm ? 12 : 1.1)) * 0.5 + 0.5; winMat.color.copy(cc(storm ? NEON[Math.floor(time * 6) % 3] : '#2bf0ff')).lerp(cc('#ff2bd6'), storm ? 0 : v2).multiplyScalar(0.35 + 0.4 * v2); }
       beamM.opacity = 0.07 + 0.04 * Math.sin(time * 1.7) + (sweep < 6 ? 0.12 : 0);
       deadNeon.material.emissiveIntensity = Math.sin(time * 23) > 0.6 ? 2.5 : 0.4;
 
@@ -276,7 +278,7 @@ export function buildWorld(scene, terrain, net, ctx) {
       // drones-péage
       drones.forEach((d, i) => { const t = time * d.sp + d.ph, x = d.x + Math.sin(t) * d.r, z = d.z + Math.sin(t * 2) * d.r * 0.5, y = H(d.x, d.z) + d.h + Math.sin(t * 3) * 0.4;
         _e.set(Math.cos(t * 2) * 0.15, t * 2.5, Math.cos(t) * 0.2); _m.compose(_s.set(x, y, z), _q.setFromEuler(_e), _v.set(1, 1, 1)); dB.setMatrixAt(i, _m); dL.setMatrixAt(i, _m);
-        dL.setColorAt(i, _c.set((Math.floor(time * 2 + i) % 2) ? '#2bf0ff' : '#ff2a3a')); });
+        dL.setColorAt(i, cc((Math.floor(time * 2 + i) % 2) ? '#2bf0ff' : '#ff2a3a')); });
       dB.instanceMatrix.needsUpdate = dL.instanceMatrix.needsUpdate = true; dL.instanceColor.needsUpdate = true;
 
       // pubs errantes : se tournent vers le joueur, glitch

@@ -210,14 +210,14 @@ export function buildWorld(scene, terrain, net, ctx) {
     const st = { phase: -20, fw: true, A, B, L, mid: A.clone().lerp(B, 0.5), head };
     const P = (s, out) => { const u = s / L; const a = st.fw ? A : B, b = st.fw ? B : A; out.copy(a).lerp(b, Math.max(0, Math.min(1, u)));
       const g = H(out.x, out.z); out.y = (u <= 0 || u >= 1) ? g - 12 : g - 6 + (HGT + 6) * Math.sin(Math.PI * u); return out; };
-    const p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    const p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), QX = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
     return { st, meshes: [body, ring], update(dt, t, near, emit) {
       st.phase += dt * 11; if (st.phase > L + NS * SEG + 40) { st.phase = -30; st.fw = !st.fw; }
       if (!near) return;
       for (let i = 0; i < NS; i++) {
         const s = st.phase - i * SEG; P(s, p0); P(s + 0.5, p1); const r = RAD * (i < 3 ? 1 : 1 - Math.max(0, i - 18) / 16);
         Q.setFromUnitVectors(up, p1.sub(p0).normalize());
-        body.setMatrixAt(i, M.compose(p0, Q, S.set(r, r * 1.1, r))); ring.setMatrixAt(i, M.compose(p0, Q.multiply(new THREE.Quaternion().setFromAxisAngle(V.set(1, 0, 0), Math.PI / 2)), S.set(r * 1.02, r * 1.02, r * 1.4)));
+        body.setMatrixAt(i, M.compose(p0, Q, S.set(r, r * 1.1, r))); ring.setMatrixAt(i, M.compose(p0, Q.multiply(QX), S.set(r * 1.02, r * 1.02, r * 1.4)));
       }
       body.instanceMatrix.needsUpdate = ring.instanceMatrix.needsUpdate = true;
       P(st.phase + 1.5, head.position); P(st.phase + 2.5, p1); head.lookAt(p1); drill.rotation.y += dt * 18;
@@ -300,7 +300,7 @@ export function buildWorld(scene, terrain, net, ctx) {
   [fogIM, lumi, halo, worm?.st.head, ...(worm?.meshes || [])].forEach(dyn);
   Object.assign(window.__entr, { worm: worm?.st, fogs, pools, orv: orv?.a });
   // ======================= UPDATE =======================
-  const center = new THREE.Vector3(800, 0, 800); let bubbleT = 0, wasNear = -1;
+  const center = new THREE.Vector3(800, 0, 800); let bubbleT = 0, wasNear = -1, lumiOn = true;
   const tmp = new THREE.Vector3();
   return { update(dt, time, camPos) {
     U.t.value = time;
@@ -314,11 +314,12 @@ export function buildWorld(scene, terrain, net, ctx) {
     const near = Math.hypot(camPos.x - (worm?.st.mid.x ?? 0), camPos.z - (worm?.st.mid.z ?? 0)) < 700;
     worm?.update(dt, time, near, p => ctx.smoke?.emit(p, tmp.set((Math.random() - 0.5) * 3, 3 + Math.random() * 3, (Math.random() - 0.5) * 3), { life: 2.5, size: 5, color: '#6b4a5a', alpha: 0.55 }));
     // lumignons
-    for (const s of swarms) { const close = s.c.distanceToSquared(camPos) < 490000;
+    let anyClose = false; for (const s of swarms) if (s.c.distanceToSquared(camPos) < 490000) { anyClose = true; break; }
+    if (anyClose || lumiOn) for (const s of swarms) { const close = s.c.distanceToSquared(camPos) < 490000;
       for (let i = 0; i < s.n; i++) { const [p, w, q] = s.ph[i]; const tt = time * w + p;
         V.set(s.c.x + Math.sin(tt) * s.r * Math.cos(q + tt * 0.3), s.c.y + Math.sin(tt * 1.7 + q) * s.r * 0.4, s.c.z + Math.cos(tt * 1.1) * s.r * Math.sin(q + tt * 0.2));
         const sc = close ? 0.8 + 0.5 * Math.sin(time * 6 + p * 9) : 0; lumi.setMatrixAt(s.o + i, M.compose(V, Q.identity(), S.set(sc, sc, sc))); } }
-    lumi.instanceMatrix.needsUpdate = true;
+    if (anyClose || lumiOn) lumi.instanceMatrix.needsUpdate = true; lumiOn = anyClose; // tous éteints une fois : ensuite plus rien à envoyer
     // bulles de boue + vapeurs violettes
     bubbleT -= dt; if (bubbleT < 0) { bubbleT = 0.18;
       for (const p of pools) { if (p.distanceToSquared(camPos) > 360000) continue; const a = Math.random() * 6.28, r = Math.random() * 5;

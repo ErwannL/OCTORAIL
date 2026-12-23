@@ -6,7 +6,7 @@ Jeu coop (1 à 8 joueurs) d'aventure ferroviaire et d'automatisation sur **Halcy
 
 Game design complet : [`docs/GDD.md`](docs/GDD.md)
 
-## Ce qu'on peut faire (v45)
+## Ce qu'on peut faire (v46)
 
 - **Le Moyeu** : capsules cryo, Comptoir, Charbonnière, Château d'eau, Hall des trouvailles, 8 quais.
 - **Poussière-sur-Rail** (western) : mesas, cactus, pépites d'Or-moteur qui fuient, ville avec cactus-automates pianistes.

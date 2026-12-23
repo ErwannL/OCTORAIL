@@ -1,5 +1,6 @@
 import { actionLabel, keyLabel } from '../game/settings.js';
 import { t } from '../i18n.js';
+import { esc } from '../net/safe.js';
 const $ = id => document.getElementById(id);
 // écrit une propriété (texte ou style) seulement si elle a changé : le HUD est mis à jour à chaque image,
 // et chaque écriture DOM inutile relance un recalcul de style
@@ -101,7 +102,7 @@ export class UI {
   oxy(v, visible, msg) { this.show('oxy', visible); if (!visible) return; put('b-oxy', 'width', pct(v)); $('oxy').classList.toggle('low', v < 30); put('oxy-msg', 'text', msg || ''); }
   temp(v, visible) { this.show('temp', visible); if (!visible) return; put('b-temp', 'width', pct(v)); $('temp').classList.toggle('cold', v < 30); }
   bag(items, max) { $('bag').innerHTML = Array.from({ length: max }, (_, i) => `<div class="slot">${items[i] ? items[i].icon : ''}</div>`).join(''); }
-  players(list) { $('players').innerHTML = list.map(p => `<span><i style="background:${p.color}"></i>${p.name}</span>`).join(''); }
+  players(list) { $('players').innerHTML = list.map(p => `<span><i style="background:${p.color}"></i>${esc(p.name)}</span>`).join(''); }
 
   // Dialogues en bulles avec effet machine à écrire
   say(lines, onDone) { this.dialogQueue.push(...lines.map(l => ({ ...l }))); if (onDone) this.dialogQueue.push({ cb: onDone }); if (!this.dialogOpen) this.advance(true); }

@@ -1,9 +1,9 @@
 // Construit release/OCTORAIL.exe : application de bureau Electron (portable, un seul .exe), sans terminal.
 // Prérequis : un dossier outils avec electron + electron-builder installés (OUTILS=/tmp/elec par défaut).
 import { execSync } from 'node:child_process';
-import { cpSync, rmSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { cpSync, rmSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-const VERSION = process.env.OCTO_VERSION || '1.0.46';
+const VERSION = process.env.OCTO_VERSION || '1.0.47';
 const TOOLS = process.env.OUTILS || '/tmp/elec', STAGE = join(TOOLS, 'app'), ROOT = process.cwd();
 const sh = (c, cwd = ROOT) => execSync(c, { stdio: 'inherit', cwd });
 sh('npx vite build');
@@ -12,7 +12,7 @@ cpSync('desktop/main.cjs', join(STAGE, 'main.cjs'));
 if (existsSync('desktop/icon.png')) cpSync('desktop/icon.png', join(STAGE, 'icon.png'));
 cpSync('dist', join(STAGE, 'game'), { recursive: true });
 cpSync('node_modules/ws', join(STAGE, 'node_modules/ws'), { recursive: true });
-writeFileSync(join(STAGE, 'package.json'), JSON.stringify({ name: 'octorail', productName: 'OCTORAIL', version: VERSION, description: 'OCTORAIL — huit voies, huit mondes', author: 'OCTORAIL', main: 'main.cjs', dependencies: { ws: '8.18.0' } }, null, 1));
+writeFileSync(join(STAGE, 'package.json'), JSON.stringify({ name: 'octorail', productName: 'OCTORAIL', version: VERSION, description: 'OCTORAIL — huit voies, huit mondes', author: 'OCTORAIL', main: 'main.cjs', dependencies: { ws: JSON.parse(readFileSync('node_modules/ws/package.json', 'utf8')).version } }, null, 1));
 cpSync('desktop/icon.ico', join(TOOLS, 'icon.ico'));
 // config JS : afterPack pose l'icône OCTORAIL dans l'exe de l'application (resedit, sans Wine) avant l'empaquetage portable
 writeFileSync(join(TOOLS, 'builder.config.cjs'), `const path = require('path'), fs = require('fs');

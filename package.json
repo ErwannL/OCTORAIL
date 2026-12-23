@@ -22,7 +22,7 @@
   "homepage": "https://github.com/ErwannL/octorail#readme",
   "dependencies": {
     "three": "^0.170.0",
-    "ws": "^8.18.0"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "vite": "^5.4.11"

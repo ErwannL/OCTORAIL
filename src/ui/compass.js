@@ -1,4 +1,5 @@
 // Boussole d'expédition. Fiable au Moyeu ; dans les mondes, des phénomènes la perturbent… parfois.
+import { esc } from '../net/safe.js';
 import { BIOMES } from '../world/biomes.js';
 import { t } from '../i18n.js';
 
@@ -108,7 +109,7 @@ export class Compass {
     for (const f of friends) {
       const id = 'f' + f.id; seen.add(id);
       if (!this.items.has(id)) this.item(id, '', 'friend');
-      const d = this.items.get(id); this.html(d, `<i style="background:${f.color}"></i><small>${f.name} · ${Math.round(Math.hypot(f.pos.x - src.x, f.pos.z - src.z))} m</small>`);
+      const d = this.items.get(id); this.html(d, `<i style="background:${f.color}"></i><small>${esc(f.name)} · ${Math.round(Math.hypot(f.pos.x - src.x, f.pos.z - src.z))} m</small>`);
       place(id, Compass.bearing(src, f.pos) + (mirage ? (Math.random() - 0.5) * 120 : 0), ev === 'magnetique' ? 60 : 0);
     }
     for (const [id, d] of this.items) if (id[0] === 'f' && !seen.has(id)) { d.remove(); this.items.delete(id); }

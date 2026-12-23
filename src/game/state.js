@@ -1,4 +1,5 @@
 import { t } from '../i18n.js';
+import { clean, mergeShared } from '../net/safe.js';
 // Progression partagée (sauvegarde locale + synchro salon)
 export const SHOP = [
   { id: 'vapeur', icon: '🚂', name: 'Locomotive à vapeur « Vieille-Bouilloire »', desc: '26 m/s. Il faut la nourrir : charbon + eau. Fini de pomper !', price: 120 },
@@ -40,8 +41,13 @@ export function defaultState() {
   return { credits: 0, owned: {}, stage: 0, sheriff: 'ice', carrier: null, finds: [], nuggets: [], crystals: [], memories: 0, introDone: false, seen: [], guardians: {}, res: {}, depot: {}, up: {}, orders: [], ordersDone: 0 };
 }
 export function loadState() {
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') return { ...defaultState(), ...s }; } catch {}
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') return mergeState(defaultState(), clean(s)); } catch {}   // elle peut venir d'un salon
   return defaultState();
+}
+// progression reçue du salon, ajoutée à la nôtre
+export function mergeState(S, shared) {
+  const out = mergeShared(S, shared, defaultState());
+  out.stage = Math.max(0, Math.min(STAGES.length - 1, out.stage | 0)); return out;
 }
 export function saveState(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
 export function clearState() { try { localStorage.removeItem(KEY); } catch {} }

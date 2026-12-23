@@ -19,10 +19,11 @@ import { Player, buildAvatar } from './game/player.js';
 import { Input } from './game/input.js';
 import { Particles, Weather } from './game/vfx.js';
 import { buildSheriff, buildIceBlock, Nuggets, Crystals, buildFinds } from './game/entities.js';
-import { SHOP, STAGES, loadState, saveState, clearState } from './game/state.js';
+import { SHOP, STAGES, loadState, saveState, clearState, mergeState } from './game/state.js';
 import { AudioEngine } from './audio/audio.js';
 import { UI } from './ui/ui.js';
 import { Net } from './net/net.js';
+import { esc, safeName, safeColor, safeState } from './net/safe.js';
 import { loadSettings, saveSettings, ACTIONS, DEFAULT as DEFAULT_SET, keyLabel } from './game/settings.js';
 import { Compass, PHENO_INFO } from './ui/compass.js';
 import { createAirField } from './world/airfield.js';
@@ -356,7 +357,7 @@ function renderHints() {
 let meltProgress = 0, coldFaint = false, questGuard = false, phenoK = 0, lastFog = 1;
 
 // ------------------------------------------------------------------ Écran titre
-const BUILD = 'v46';
+const BUILD = 'v47';
 // --- mise à jour obligatoire (OCTORAIL.exe) : fenêtre aux couleurs du jeu, au-dessus de l'écran titre
 (function updateGate() {
   fetch('/update/info').then(r => r.ok ? r.json() : null).then(u => {
@@ -388,14 +389,14 @@ const BUILD = 'v46';
     me.name = (document.getElementById('name').value.trim() || t('title.namePh')).slice(0, 14);
     try { localStorage.setItem('octorail-name', me.name); } catch {}
     if (room) {
-      ui.toast(t('mp.connecting', { room: room.toUpperCase() }));
+      ui.toast(t('mp.connecting', { room: esc(room.toUpperCase()) }));
       const w = await netc.connect(room, { name: me.name, color: me.color }, host);
       if (w) {
-        me.slot = w.slot; if (w.shared) S = { ...S, ...w.shared };
+        me.slot = w.slot; if (!Array.isArray(w.others)) w.others = []; if (w.shared) S = mergeState(S, w.shared);
         else if (!w.others.length) netc.send({ t: 'shared', shared: S });   // l'hôte publie sa partie d'emblée : un invité tout neuf en hérite au lieu de l'écraser
         for (const o of w.others) addRemote(o.id, o);
-        ui.toast(t('mp.room', { room: w.room, n: w.others.length + 1 }));
-      } else ui.toast(host ? t('mp.noHost', { host }) : t('mp.noServer'));
+        ui.toast(t('mp.room', { room: esc(w.room), n: w.others.length + 1 }));
+      } else ui.toast(host ? t('mp.noHost', { host: esc(host) }) : t('mp.noServer'));
     }
     // collision du Moyeu (calculée en tâche de fond pendant l'écran titre) : on ne lâche pas le joueur avant
     if (VOX.level < 1) { ui.toast(t('vox.wait')); await VOX.whenLevel(1); }
@@ -412,7 +413,7 @@ const BUILD = 'v46';
       const base = 'http://' + (h.includes(':') ? h : h + ':8787'); const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 5000);
       const ok = await fetch(base + '/ping', { signal: ctl.signal, mode: 'no-cors' }).then(() => true).catch(() => false); // réponse quelconque = joignable clearTimeout(tm);
       const jm = document.getElementById('join-msg');
-      if (!ok) { jm.innerHTML = t('mp.noAnswer', { h, ip: h.split(':')[0] }).replace(/, (\d\))/g, '<br>$1'); audio.deny?.(); return; }
+      if (!ok) { jm.innerHTML = t('mp.noAnswer', { h: esc(h), ip: esc(h.split(':')[0]) }).replace(/, (\d\))/g, '<br>$1'); audio.deny?.(); return; }
       jm.textContent = t('mp.found');
       go(document.getElementById('room-join').value.trim() || 'OCTAVE', h); };
     const tabs = [['mp-tab-host', 'mp-host'], ['mp-tab-join', 'mp-join']];
@@ -495,13 +496,14 @@ const podPos = slot => { const a = (slot % 8) * Math.PI / 4 + Math.PI / 8; retur
 
 // ------------------------------------------------------------------ Multijoueur
 function addRemote(id, o) {
-  if (remotes.has(id)) return;
+  if (!o || remotes.has(id) || remotes.size >= 7) return;
+  o = { name: safeName(o.name), color: safeColor(o.color), state: safeState(o.state), slot: Number.isInteger(o.slot) && o.slot >= 0 ? o.slot % 8 : undefined };
   const slot = remotes.size + 1;
   const avatar = buildAvatar(o.color); avatar.visible = false; scene.add(avatar);
   const ps = o.slot ?? slot; const tr = new Train(net, scene, { remote: true, tint: TRAIN_TINTS[ps % 8], startNode: 'H' + STATIONS[ps % 8] });
   const tag = makeNameTag(o.name, o.color); avatar.add(tag);
   remotes.set(id, { avatar, train: tr, name: o.name, color: o.color, state: o.state, slot: ps, fresh: !o.state });
-  ui.toast(t('mp.joined', { color: o.color, name: o.name }));
+  ui.toast(t('mp.joined', { color: o.color, name: esc(o.name) }));
   updatePlayersList();
 }
 function makeNameTag(name, color) {
@@ -516,7 +518,7 @@ netc.on('close', () => { if (started && netc.id) ui.toast(t('mp.lost')); });
 const tabEl = document.createElement('div'); tabEl.id = 'tabboard'; tabEl.className = 'panel hidden'; document.getElementById('hud').appendChild(tabEl);
 function renderTab() {
   const modeTxt = m => m === 'cab' ? t('tab.drive') : m === 'ride' ? t('tab.ride') : t('tab.foot');
-  const row = (name, color, slot, st, m, ping) => `<tr><td><i style="background:${color}"></i>${name}</td><td>${(slot ?? 0) + 1}</td><td>${st?.h ? t('tab.hub') : (st?.w || '—')}</td><td>${modeTxt(m)}</td><td>${st?.o2 ?? '—'}%</td><td>${st?.tp ?? '—'}%</td><td>${((st?.d || 0) / 1000).toFixed(2)} km</td><td>${st?.b ?? 0}</td><td>${ping}</td></tr>`;
+  const row = (name, color, slot, st, m, ping) => `<tr><td><i style="background:${color}"></i>${esc(name)}</td><td>${(slot ?? 0) + 1}</td><td>${st?.h ? t('tab.hub') : esc(st?.w || '—')}</td><td>${modeTxt(m)}</td><td>${st?.o2 ?? '—'}%</td><td>${st?.tp ?? '—'}%</td><td>${((st?.d || 0) / 1000).toFixed(2)} km</td><td>${st?.b ?? 0}</td><td>${ping}</td></tr>`;
   const mine = { o2: Math.round(player.oxy ?? 100), tp: Math.round(player.temp), d: stats.dist, b: stats.bumps, w: BIOMES[sectorIndex(player.pos.x, player.pos.z)]?.name, h: Math.hypot(player.pos.x, player.pos.z) < 95 };
   const mins = Math.floor((performance.now() - stats.t0) / 60000);
   tabEl.innerHTML = `<h3>${t('tab.title')} <small>${t('tab.sub', { n: 1 + remotes.size, m: mins, c: S.credits | 0 })}</small></h3><table><tr>${t('tab.cols')}<th></th></tr>`
@@ -538,11 +540,11 @@ netc.on('leave', m => { const r = remotes.get(m.id); if (!r) return; remotes.del
   // le porteur du Shérif part : il saute dans le train du joueur restant d'identifiant le plus petit (même choix chez tous)
   if (S.sheriff === 'carried' && S.carrier === m.id) { const ids = [netc.id, ...remotes.keys()].filter(x => x != null).map(String).sort(); if (ids[0] === String(netc.id)) { S.carrier = netc.id; pushShared(); ui.toast(t('sh.jump'), true); } }
   beamFx(r.avatar.position.clone().setY(r.avatar.position.y - 0.2), r.color, 1); departures.push({ avatar: r.avatar, train: r.train, t: 0, y0: r.avatar.position.y });
-  ui.toast(t('mp.left', { color: r.color, name: r.name })); updatePlayersList(); });
-netc.on('state', m => { const r = remotes.get(m.id); if (!r) return; if (!r.state && r.fresh) { r.fresh = false; beamFx(podPos(r.slot), r.color, -1, 1.4); } r.state = m.s; r.newState = true; });
+  ui.toast(t('mp.left', { color: r.color, name: esc(r.name) })); updatePlayersList(); });
+netc.on('state', m => { const r = remotes.get(m.id), s = r && safeState(m.s); if (!s) return; if (!r.state && r.fresh) { r.fresh = false; beamFx(podPos(r.slot), r.color, -1, 1.4); } r.state = s; r.newState = true; });
 netc.on('shared', m => {
   const prevStage = S.stage; const prevSheriff = S.sheriff;
-  S = { ...S, ...m.shared };
+  S = mergeState(S, m.shared);
   if (S.stage !== prevStage) ui.objective(missionText() || STAGES[S.stage].text);
   refreshFinds(); refreshResources(); applyMods();
   if (S.sheriff !== prevSheriff) placeSheriff();
@@ -841,7 +843,7 @@ function handleFootInteract() {
   const sackNear = fuelSackIdx() >= 0 && train.kind === 'vapeur' && train.head && train.loco.getWorldPosition(_lw).distanceTo(player.pos) < 9;
   if (sackNear && dCab >= 5 && (!it || it.id === 'coal' || it.id === 'water')) label = t(player.bag.find(x => x.fuel)?.fuel === 'water' ? 'pr.pourWater' : 'pr.pourCoal', { name: bagFuelName() });
   else if (sackNear && dCab < 5) label = t('pr.boardPour');
-  for (const r of remotes.values()) if (r.train.head && locoCabWorld(r.train).distanceTo(player.pos) < 5 && dCab >= 5) label = t('pr.boardOther', { name: r.name });
+  for (const r of remotes.values()) if (r.train.head && locoCabWorld(r.train).distanceTo(player.pos) < 5 && dCab >= 5) label = t('pr.boardOther', { name: esc(r.name) });
   ui.prompt(label);
 
   if (input.ah('interact')) {
@@ -1255,7 +1257,7 @@ function frame() {
     if (!r.state) continue;
     const s = r.state;
     // train distant : on applique l'état reçu (10/s), et entre deux messages on le fait avancer à sa vitesse (pas d'à-coups)
-    if (r.newState) { r.train.applyRemote(s.tr); r.newState = false; } else if (r.train.head && Math.abs(r.train.speed) > 0.01) r.train.advance(r.train.speed * dt);
+    if (r.newState) { r.newState = false; r.train.applyRemote(s.tr); } else if (r.train.head && Math.abs(r.train.speed) > 0.01) r.train.advance(r.train.speed * dt);
     r.train.update(dt);
     r.avatar.visible = true;
     // avatar distant : suivi lissé + vraie animation de marche (jambes/bras) d'après sa vitesse réelle

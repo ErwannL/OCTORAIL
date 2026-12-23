@@ -8,13 +8,21 @@ const { WebSocketServer } = require('ws');
 const DIST = path.join(__dirname, 'game');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
 let PORT = 8787;
+// aucun script hors des fichiers du jeu ; connect-src : /ping et salon de l'hôte, à son adresse
+const SECU = { 'content-security-policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' http: ws:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff' };
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
+const hostname = u => { try { return new URL(u).hostname; } catch { return ''; } };
+// salon : seulement depuis le jeu (le nôtre ou celui d'un ami, toujours servi en local), jamais depuis un site visité
+const originOk = req => !req.headers.origin || LOCAL.test(hostname(req.headers.origin));
+// commandes de l'application (/firewall, /update) : seulement notre propre fenêtre
+const ownPage = req => LOCAL.test(hostname('http://' + req.headers.host)) && originOk(req) && [undefined, 'same-origin'].includes(req.headers['sec-fetch-site']);
 const myIps = () => Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address + (PORT !== 8787 ? ':' + PORT : ''));
 
 function startServer() {
   return new Promise(resolve => {
     const srv = http.createServer((req, res) => {
-      let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-      const local = /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress || '');
+      let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400); return res.end(); }
+      const local = /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress || '') && ownPage(req);
       if (p === '/ping') { res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); return res.end('{"ok":true}'); }
       if (p === '/firewall' && local) {
         // règle d'entrée pour le port du jeu sur tous les profils (privé + public : Hamachi est « public ») ; Windows demande l'autorisation admin
@@ -28,11 +36,14 @@ function startServer() {
       if (p === '/' || p === '') p = '/index.html';
       const f = path.normalize(path.join(DIST, p));
       if (!f.startsWith(DIST)) { res.writeHead(400); return res.end(); }
-      fs.readFile(f, (err, data) => { if (err) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); res.end(data); });
+      fs.readFile(f, (err, data) => { if (err) { res.writeHead(404); return res.end(); } res.writeHead(200, { ...SECU, 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); res.end(data); });
     });
+    const txt = (v, d, n) => (typeof v === 'string' && v ? v : d).slice(0, n);
     const rooms = new Map(); let nextId = 1;
-    const wss = new WebSocketServer({ server: srv, path: '/ws' });
+    const wss = new WebSocketServer({ server: srv, path: '/ws', maxPayload: 512 * 1024, verifyClient: ({ req }) => originOk(req) });
+    wss.on('error', () => {});
     wss.on('connection', (ws, req) => {
+      ws.on('error', () => {});   // trame invalide : ws ferme la connexion, le salon continue
       const code = (new URL(req.url, 'http://x').searchParams.get('room') || 'public').toUpperCase().slice(0, 12);
       if (!rooms.has(code)) rooms.set(code, { players: new Map(), shared: null });
       const room = rooms.get(code);
@@ -40,13 +51,15 @@ function startServer() {
       const id = nextId++, used = new Set([...room.players.values()].map(p => p.slot)); let slot = 0; while (used.has(slot)) slot++;
       const me = { ws, info: null, state: null, slot }; room.players.set(id, me);
       const bcast = (o, ex) => { const s = JSON.stringify(o); for (const [pid, p] of room.players) if (pid !== ex && p.ws.readyState === 1) p.ws.send(s); };
-      ws.on('message', raw => { let m; try { m = JSON.parse(raw); } catch { return; }
-        if (m.t === 'hello') { me.info = { name: String(m.name || 'Passager').slice(0, 14), color: String(m.color || '#e0703a').slice(0, 9) };
+      const receive = raw => { let m; try { m = JSON.parse(raw); } catch { return; }
+        if (!m || typeof m !== 'object') return;
+        if (m.t === 'hello') { me.info = { name: txt(m.name, 'Passager', 14), color: txt(m.color, '#e0703a', 9) };
           const others = [...room.players].filter(([pid, p]) => pid !== id && p.info).map(([pid, p]) => ({ id: pid, ...p.info, state: p.state, slot: p.slot }));
           ws.send(JSON.stringify({ t: 'welcome', id, room: code, others, shared: room.shared, slot })); bcast({ t: 'join', id, ...me.info, slot }, id); }
         else if (m.t === 'state') { me.state = m.s; bcast({ t: 'state', id, s: m.s }, id); }
         else if (m.t === 'shared') { room.shared = m.shared; bcast({ t: 'shared', shared: m.shared, from: id }, id); }
-        else if (m.t === 'event') bcast({ t: 'event', id, e: m.e }, id); });
+        else if (m.t === 'event') bcast({ t: 'event', id, e: m.e }, id); };
+      ws.on('message', raw => { try { receive(raw); } catch {} });   // message illisible : ignoré
       ws.on('close', () => { room.players.delete(id); bcast({ t: 'leave', id }); if (!room.players.size) rooms.delete(code); });
     });
     srv.on('error', e => { if (e.code === 'EADDRINUSE' && PORT < 8797) { PORT++; srv.listen(PORT, '0.0.0.0'); } else resolve(null); });
@@ -83,7 +96,8 @@ app.whenReady().then(async () => {
   const win = new BrowserWindow({ width: 1600, height: 900, minWidth: 960, minHeight: 540, title: 'OCTORAIL', backgroundColor: '#120d08', autoHideMenuBar: true, show: false,
     icon: path.join(__dirname, 'icon.png'), webPreferences: { backgroundThrottling: false } });
   win.once('ready-to-show', () => win.show());
-  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!LOCAL.test(hostname(url))) e.preventDefault(); });   // la fenêtre reste sur le jeu
   win.webContents.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && (i.key === 'F11' || (i.alt && i.key === 'Enter'))) { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); } });
   win.loadURL(`http://localhost:${port || 8787}/`);
 });

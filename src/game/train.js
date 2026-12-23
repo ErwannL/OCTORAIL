@@ -76,7 +76,7 @@ export class Train {
 
   setLoco(kind) {
     if (this.loco) this.root.remove(this.loco);
-    if (!LOCOS[kind]) kind = 'vapeur'; // loco inconnue (version plus récente en face)
+    if (!Object.hasOwn(LOCOS, kind)) kind = 'vapeur'; // loco inconnue (version plus récente en face)
     this.kind = kind; this.def = LOCOS[kind];
     this.loco = buildLoco(kind, this.tint); this.root.add(this.loco);
     if (this.segs.length) this.refit();
@@ -450,6 +450,9 @@ export class Train {
 
   serialize() { const sg = this.segs[0]; return { e: sg.e, s: +sg.a.toFixed(2), d: sg.u, v: +this.speed.toFixed(2), k: this.kind, w: this.wagons.map(w => w.type), pr: Math.round(this.pressure) }; }
   applyRemote(o) {
+    // état illisible (autre version en face) : le train garde son dernier état connu
+    if (!o || typeof o.k !== 'string' || !Array.isArray(o.w) || o.w.length > 12 || !o.w.every(w => Object.hasOwn(WAGON_TYPES, w)) || !Number.isInteger(o.e) || !this.net.edges[o.e] || Math.abs(o.d) !== 1 || ![o.s, o.v, o.pr].every(Number.isFinite) || Math.abs(o.v) > 120) return;
+    o = { ...o, s: Math.max(0, Math.min(this.net.edges[o.e].len, o.s)) };
     if (o.k !== this.kind) this.setLoco(o.k);
     if (o.w.join() !== this.wagons.map(w => w.type).join()) this.setWagons(o.w);
     const sg = this.segs[0];

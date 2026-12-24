@@ -4,11 +4,9 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>OCTORAIL</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rye&family=Chakra+Petch:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/src/ui/style.css" />
 </head>
-<body>
+<body class="loading">
 <canvas id="c"></canvas>
 <div id="ui">
   <div id="letterbox"><div class="bar top"></div><div class="bar bot"></div></div>
@@ -21,7 +19,7 @@
       <p class="tag" data-i18n="title.tag">Huit voies. Huit mondes. Un seul réseau à rallumer.</p>
     </div>
     <div class="menu">
-      <div class="lang-switch" data-i18n-title="lang.title"><button data-lang="fr">🇫🇷 FR</button><button data-lang="en">🇬🇧 EN</button></div>
+      <div class="lang-switch" data-i18n-title="lang.title"><button data-lang="fr">FR</button><button data-lang="en">EN</button></div>
       <label><span data-i18n="title.name">Ton nom de passager</span> <input id="name" maxlength="14" placeholder="Passager" data-i18n-ph="title.namePh"></label>
       <div class="colors" id="colors"></div>
       <button id="play-solo" class="big" data-i18n="title.play">▶ Jouer</button>
@@ -104,7 +102,7 @@
       <label class="row"><span data-i18n="pause.ambience">Ambiance (vent, glace)</span> <input type="range" id="s-ambience" min="0" max="1" step="0.05"></label>
     </div>
     <div class="tab hidden" data-tab="video">
-      <div class="row lang-row"><span data-i18n="pause.lang">Langue</span> <span class="lang-switch"><button data-lang="fr">🇫🇷 Français</button><button data-lang="en">🇬🇧 English</button></span></div>
+      <div class="row lang-row"><span data-i18n="pause.lang">Langue</span> <span class="lang-switch"><button data-lang="fr">Français</button><button data-lang="en">English</button></span></div>
       <label class="row"><span data-i18n="pause.quality">Qualité</span> <select id="s-quality"><option value="auto" data-i18n="q.auto">Auto (s'adapte)</option><option value="bas" data-i18n="q.bas">Basse</option><option value="moyen" data-i18n="q.moyen">Moyenne</option><option value="haut" data-i18n="q.haut">Haute</option><option value="ultra" data-i18n="q.ultra">Ultra 4K</option></select></label>
       <label class="row"><span data-i18n="pause.fov">Champ de vision</span> <input type="range" id="s-fov" min="50" max="95" step="1"><output id="o-fov"></output></label>
       <label class="row"><span data-i18n="pause.bloom">Lueur (bloom)</span> <input type="checkbox" id="s-bloom"></label>
@@ -137,6 +135,6 @@
     <button id="end-continue" class="big" data-i18n="end.continue">Continuer à explorer</button>
   </section>
 </div>
-<script type="module" src="/src/main.js"></script>
+<script type="module" src="/src/boot.js"></script>
 </body>
 </html>

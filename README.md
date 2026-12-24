@@ -6,7 +6,7 @@ Jeu coop (1 à 8 joueurs) d'aventure ferroviaire et d'automatisation sur **Halcy
 
 Game design complet : [`docs/GDD.md`](docs/GDD.md)
 
-## Ce qu'on peut faire (v47)
+## Ce qu'on peut faire (v48)
 
 - **Le Moyeu** : capsules cryo, Comptoir, Charbonnière, Château d'eau, Hall des trouvailles, 8 quais.
 - **Poussière-sur-Rail** (western) : mesas, cactus, pépites d'Or-moteur qui fuient, ville avec cactus-automates pianistes.
@@ -19,11 +19,11 @@ Game design complet : [`docs/GDD.md`](docs/GDD.md)
 - **La neuvième voie** : la fin du jeu, depuis l'Observatoire, avec L'Octave.
 - **Trains** : draisine à bras (il faut pomper !) → locomotive à vapeur (pelleter le charbon, gérer pression et eau), wagons modulaires, aiguillages, croisements labyrinthe entre l'Ouest et le Sud-Ouest.
 - **Quête complète** : réveil → or → locomotive → ville → le Shérif-7 figé dans la glace → chalumeau + wagon-vitrine → retour au piédestal → cinématique → *1 / 8*.
-- **Multijoueur** 1-8 par code de salon (WebSocket), progression partagée.
+- **Multijoueur** 1-8 par code de salon (WebSocket), progression partagée, retour automatique dans le salon après une coupure.
 - **Audio 100 % procédural** : musique générative par monde, rythme lié à la vitesse du train, sifflet spatialisé, chuff de la vapeur.
 - **VFX** : fumée, vapeur, étincelles de frein, neige, poussière, feux d'artifice, bloom, ciel shader.
 
-Aucun asset externe : tout (modèles, textures, sons, musique) est généré par le code.
+Modèles, textures, sons et musique sont générés par le code. Seules les polices Rye et Chakra Petch viennent d'ailleurs (licence OFL, avis joint à l'exe).
 
 ## Lancer
 
@@ -66,6 +66,21 @@ Essai rapide sans installation : `node site/serveur.mjs` (port 8080).
 
 Le jeu doit être construit et servi sur le port 8787 (`npm start`), et Playwright installé. `node tools/v45-test.cjs [economie|trains|evenements|fin]` vérifie le contenu de la v45 dans le vrai jeu ; les autres `tools/*-test.cjs` couvrent collisions, caméra, voies et objets flottants.
 
+Sans navigateur, en quelques secondes : `node tools/salon-test.cjs` (salon multijoueur) et `node tools/maj-test.cjs` (mise à jour de l'exe).
+
 ## Technique
 
-Three.js + Vite, serveur Node (`ws`). Application Windows : `OCTO_VERSION=x.y.z node tools/build-desktop.mjs` (Electron). Prévu : Steamworks pour la version Steam.
+Three.js + Vite, serveur Node (`ws`). Prévu : Steamworks pour la version Steam.
+
+Application Windows (Electron), dans `desktop/` :
+
+- `lanceur.nsi` : ce que lance un double-clic sur `OCTORAIL.exe`. Il déballe le jeu dans `%LOCALAPPDATA%\OCTORAIL-jeu` (au premier lancement de chaque version), l'ouvre, et ramène la fenêtre au premier plan si le jeu tourne déjà.
+- `demarrage.mjs`, `main.cjs` : la fenêtre du jeu et son serveur local, ouvert aux autres PC seulement quand le joueur héberge. Le journal d'un joueur est dans `%APPDATA%\OCTORAIL\journal.txt`.
+- `maj.cjs` : la mise à jour obligatoire. Un exe dont l'empreinte SHA-256 diffère de `release/version.json` n'est jamais lancé.
+- `parefeu.cjs` : le bouton « Autoriser mes amis ».
+
+Publier une version : [`docs/PUBLIER.md`](docs/PUBLIER.md).
+
+## Licence
+
+Tous droits réservés : le code est publié pour être lu, voir [`LICENSE`](LICENSE).

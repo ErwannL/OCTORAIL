@@ -93,6 +93,7 @@ function dubinsBest(P0, h0, P1, h1, R) {
   return best;
 }
 
+const cellKey = (i, j) => i * 4096 + j;   // case de l'index des voies : un entier, car nearest() est appelée 200 000 fois au chargement
 export class Network {
   constructor(seed = 7) {
     this.nodes = new Map();
@@ -438,7 +439,7 @@ export class Network {
     const C = 16;
     this.cell = C;
     for (const e of this.edges) e.pts.forEach((p, k) => {
-      const key = `${Math.floor(p.x / C)},${Math.floor(p.z / C)}`;
+      const key = cellKey(Math.floor(p.x / C), Math.floor(p.z / C));
       if (!this.grid.has(key)) this.grid.set(key, []);
       this.grid.get(key).push([e.id, k]);
     });
@@ -449,7 +450,7 @@ export class Network {
     const C = this.cell, cx = Math.floor(x / C), cz = Math.floor(z / C), R = Math.ceil(maxD / C);
     let best = null, bd = maxD * maxD;
     for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) {
-      const l = this.grid.get(`${cx + i},${cz + j}`); if (!l) continue;
+      const l = this.grid.get(cellKey(cx + i, cz + j)); if (!l) continue;
       for (const [eid, k] of l) { const p = this.edges[eid].pts[k]; const d = (p.x - x) ** 2 + (p.z - z) ** 2;
         if (d < bd) { bd = d; best = { edge: eid, k, d: Math.sqrt(d), y: p.y, dist: k * this.edges[eid].step }; } }
     }

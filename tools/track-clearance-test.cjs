@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 320, height: 200 } }); p.setDefaultTimeout(600000);
-  await p.goto('http://localhost:8787/?debug', { waitUntil: 'load', timeout: 180000 });
+  await p.goto('http://localhost:8787/?debug', { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => !document.body.classList.contains('loading'), null, { timeout: 180000 });
   await p.waitForFunction(() => window.__oct && __oct.VOX && __oct.VOX.ready, null, { timeout: 300000 });
   console.log(JSON.stringify(await p.evaluate(() => { const o = __oct, T = o.THREE, out = [];
     const rc = new T.Raycaster(); const objs = []; o.scene.traverse(m => { if (m.isMesh && !m.userData.noCollide) objs.push(m); });

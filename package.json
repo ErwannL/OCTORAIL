@@ -1,8 +1,8 @@
 {
   "name": "octorail",
-  "version": "1.0.0",
+  "version": "1.0.48",
   "description": "OCTORAIL — huit voies, huit mondes.",
-  "main": "index.js",
+  "private": true,
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
@@ -14,8 +14,8 @@
     "url": "git+https://github.com/ErwannL/octorail.git"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "ErwannL",
+  "license": "SEE LICENSE IN LICENSE",
   "bugs": {
     "url": "https://github.com/ErwannL/octorail/issues"
   },
@@ -25,7 +25,9 @@
     "ws": "^8.23.4"
   },
   "devDependencies": {
-    "vite": "^5.4.11"
+    "@fontsource/chakra-petch": "^5.3.1",
+    "@fontsource/rye": "^5.3.1",
+    "vite": "^6.4.6"
   },
   "type": "module"
 }

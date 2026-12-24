@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 480, height: 270 } }); p.setDefaultTimeout(900000);
   const logs = []; p.on('console', m => logs.push(m.text())); p.on('pageerror', e => logs.push('PAGEERR ' + e.message));
-  await p.goto('http://localhost:8787/?debug', { waitUntil: 'load', timeout: 180000 });
+  await p.goto('http://localhost:8787/?debug', { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => !document.body.classList.contains('loading'), null, { timeout: 180000 });
   await p.waitForTimeout(1500);
   await p.evaluate(() => { localStorage.setItem('octorail-save-v1', JSON.stringify({ introDone: true, stage: 4, owned: { vapeur: true }, credits: 500 })); localStorage.setItem('octorail-settings-v2', JSON.stringify({ quality: 'bas' })); });
   await p.reload({ waitUntil: 'load', timeout: 180000 });

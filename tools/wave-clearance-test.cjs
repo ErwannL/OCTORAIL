@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 320, height: 180 } });
   p.on('pageerror', e => console.log('PAGEERR', e.message));
-  await p.goto('http://localhost:8787/?debug', { timeout: 300000 });
+  await p.goto('http://localhost:8787/?debug', { timeout: 300000 }); await p.waitForFunction(() => !document.body.classList.contains('loading'), null, { timeout: 180000 });
   await p.evaluate(() => { localStorage.clear(); document.getElementById('play-solo').click(); });
   await p.waitForFunction(() => window.__oct && __oct.train && __oct.train.head, null, { timeout: 240000 });
   await p.waitForFunction(() => __oct.VOX.ready, null, { timeout: 900000 }); // collision construite en tâche de fond : attendre toutes les zones

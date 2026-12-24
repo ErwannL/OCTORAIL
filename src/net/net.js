@@ -11,7 +11,7 @@ export class Net {
       const url = h ? `ws://${h.includes(':') ? h : h + ':8787'}/ws?room=${encodeURIComponent(room)}` : `${proto}://${location.hostname}${port ? ':' + port : ''}/ws?room=${encodeURIComponent(room)}`;
       let done = false;
       try { this.ws = new WebSocket(url); } catch { return res(false); }
-      const to = setTimeout(() => { if (!done) { done = true; res(false); } }, 15000); // PC lents : le message de bienvenue peut arriver tard
+      const to = setTimeout(() => { if (!done) { done = true; res(false); this.ws.close(); } }, 15000); // PC lents : le message de bienvenue peut arriver tard
       this.ws.onopen = () => { this.send({ t: 'hello', ...hello }); };
       this.ws.onmessage = ev => {
         let m; try { m = clean(JSON.parse(ev.data)); } catch { return; }

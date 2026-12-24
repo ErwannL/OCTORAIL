@@ -111,7 +111,7 @@ Le site répond alors sur `https://mon-domaine.fr`.
 
 ## 6. Publier une nouvelle version du jeu
 
-Une fois la nouvelle version livrée sur le dépôt, dans le dossier `OCTORAIL` du serveur :
+Une fois la nouvelle version livrée sur le dépôt (voir [`PUBLIER.md`](PUBLIER.md)), dans le dossier `OCTORAIL` du serveur :
 
 ```bash
 git pull

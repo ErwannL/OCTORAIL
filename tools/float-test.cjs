@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 320, height: 200 } }); p.setDefaultTimeout(900000);
   const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message));
-  await p.goto('http://localhost:8787/?debug', { waitUntil: 'load', timeout: 180000 });
+  await p.goto('http://localhost:8787/?debug', { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => !document.body.classList.contains('loading'), null, { timeout: 180000 });
   await p.waitForFunction(() => window.__oct && __oct.VOX && __oct.VOX.ready, null, { timeout: 300000 });
   const r = await p.evaluate(() => {
     const o = __oct, T = o.THREE, rc = new T.Raycaster(), down = new T.Vector3(0, -1, 0);

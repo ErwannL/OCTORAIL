@@ -11,7 +11,7 @@ const TH = +(process.argv[2] || 0.15), OUT = process.argv[3];
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 640, height: 360 } }); p.setDefaultTimeout(900000);
-  await p.goto('http://localhost:8787/?debug', { waitUntil: 'load', timeout: 180000 });
+  await p.goto('http://localhost:8787/?debug', { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => !document.body.classList.contains('loading'), null, { timeout: 180000 });
   await p.evaluate(() => document.getElementById('play-solo').click());
   await p.waitForFunction(() => window.__oct && __oct.train && __oct.train.head, null, { timeout: 300000 });
   await p.waitForFunction(() => __oct.VOX.ready, null, { timeout: 900000 }); // collision construite en tâche de fond : attendre toutes les zones

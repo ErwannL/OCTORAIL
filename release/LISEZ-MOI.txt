@@ -6,6 +6,11 @@ Premier lancement : Windows peut dire « Windows a protégé votre ordinateur »
 Pare-feu : AUTORISE OCTORAIL, coche Réseaux privés ET publics (Hamachi est souvent « public").
 
 1) Tout le monde rejoint le même réseau Hamachi.
-2) L'HÔTE : onglet « Créer un salon » → « Héberger le salon ». Son adresse Hamachi (25.x.x.x) s'affiche : il la donne aux autres.
+2) L'HÔTE : onglet « Créer un salon » → « Héberger le salon ». Ses adresses s'affichent : il donne celle de Hamachi (25.x.x.x) aux amis à distance, celle du WiFi aux amis dans la même maison.
 3) LES AMIS : onglet « Rejoindre un ami » → adresse de l'hôte → « Rejoindre la partie ».
 L'hôte garde le jeu ouvert pendant la partie.
+Connexion coupée : chacun continue en solo, et le jeu revient tout seul dans le salon si l'hôte répond dans la minute.
+
+Un problème ? Le journal du jeu est dans %APPDATA%\OCTORAIL\journal.txt (il reste sur ton PC).
+
+Pour tout enlever : efface OCTORAIL.exe, puis les dossiers %LOCALAPPDATA%\OCTORAIL-jeu (le jeu déballé, 350 Mo) et %APPDATA%\OCTORAIL (ta progression).

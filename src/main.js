@@ -46,7 +46,7 @@ import { VOX } from './world/voxcol.js';
 import { TSUNAMI_ZONE } from './world/tsunami.js';
 import { zoneRules } from './game/zones.js';
 import { WorldCuller } from './world/cull.js';
-import { t, applyI18n } from './i18n.js';
+import { t } from './i18n.js';
 import { createFun } from './game/fun.js';
 import { TRAIN_MODS } from './game/train.js';
 import { RICHES, modsOf, addRes, canDeliver } from './data/riches.js';
@@ -54,7 +54,6 @@ import { createRiches } from './game/riches.js';
 import { createEvents } from './game/events.js';
 import { createNinth } from './game/ninth.js';
 import { workshopRows, orderRows, reserveBar, ordersIntro } from './ui/workshop.js';
-applyI18n(document);
 
 const DEBUG = new URLSearchParams(location.search).has('debug');
 const COLORS = ['#e0703a', '#3aa0e0', '#7ad05a', '#e05ab0', '#e0c03a', '#9a6ae0', '#3ad0c0', '#f0f0f0'];
@@ -357,7 +356,7 @@ function renderHints() {
 let meltProgress = 0, coldFaint = false, questGuard = false, phenoK = 0, lastFog = 1;
 
 // ------------------------------------------------------------------ Écran titre
-const BUILD = 'v47';
+const BUILD = 'v' + __VERSION__.split('.')[2]; // package.json, posé par vite.config.js
 // --- mise à jour obligatoire (OCTORAIL.exe) : fenêtre aux couleurs du jeu, au-dessus de l'écran titre
 (function updateGate() {
   fetch('/update/info').then(r => r.ok ? r.json() : null).then(u => {
@@ -370,7 +369,7 @@ const BUILD = 'v47';
     el.querySelector('.upd-quit').onclick = () => window.close();
     el.querySelector('.upd-go').onclick = () => { el.querySelector('.upd-btns').style.display = 'none'; el.querySelector('.upd-bar').style.display = 'block'; fetch('/update/go');
       const iv = setInterval(() => fetch('/update/info').then(r => r.json()).then(s => { bar.style.width = Math.round(s.progress * 100) + '%';
-        st.textContent = s.state === 'error' ? t('upd.err', { e: s.error }) : s.state === 'restarting' ? t('upd.restart') : t('upd.dl', { p: Math.round(s.progress * 100) });
+        st.textContent = s.state === 'error' ? t('upd.err', { e: t('upd.e.' + s.error) }) : s.state === 'restarting' ? t('upd.restart') : t('upd.dl', { p: Math.round(s.progress * 100) });
         if (s.state === 'error') { clearInterval(iv); el.querySelector('.upd-btns').style.display = 'flex'; } }), 250); };
   }).catch(() => {});
 })();
@@ -392,7 +391,7 @@ const BUILD = 'v47';
       ui.toast(t('mp.connecting', { room: esc(room.toUpperCase()) }));
       const w = await netc.connect(room, { name: me.name, color: me.color }, host);
       if (w) {
-        me.slot = w.slot; if (!Array.isArray(w.others)) w.others = []; if (w.shared) S = mergeState(S, w.shared);
+        session = { room, host }; me.slot = w.slot; if (!Array.isArray(w.others)) w.others = []; if (w.shared) S = mergeState(S, w.shared);
         else if (!w.others.length) netc.send({ t: 'shared', shared: S });   // l'hôte publie sa partie d'emblée : un invité tout neuf en hérite au lieu de l'écraser
         for (const o of w.others) addRemote(o.id, o);
         ui.toast(t('mp.room', { room: esc(w.room), n: w.others.length + 1 }));
@@ -403,7 +402,7 @@ const BUILD = 'v47';
     start();
   };
   document.getElementById('play-solo').onclick = () => go(null);
-  document.getElementById('play-mp').onclick = () => go(document.getElementById('room').value.trim() || 'OCTAVE');
+  document.getElementById('play-mp').onclick = async () => { await fetch('/host').catch(() => {}); go(document.getElementById('room').value.trim() || 'OCTAVE'); };   // /host : l'application ouvre le salon aux autres PC
   // rejoindre un ami par son adresse (Hamachi, réseau local…)
   { const hip = document.getElementById('host-ip'); try { hip.value = localStorage.getItem('octorail-host') || ''; } catch {}
     document.getElementById('play-join').onclick = async () => { let h = hip.value.trim().split(/[\s·,;]+/)[0]; if (!h) { hip.focus(); ui.toast(t('mp.enterHost')); return; }
@@ -411,7 +410,8 @@ const BUILD = 'v47';
       // test de joignabilité avant de lancer : message clair si bloqué
       document.getElementById('join-msg').textContent = t('mp.searching');
       const base = 'http://' + (h.includes(':') ? h : h + ':8787'); const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 5000);
-      const ok = await fetch(base + '/ping', { signal: ctl.signal, mode: 'no-cors' }).then(() => true).catch(() => false); // réponse quelconque = joignable clearTimeout(tm);
+      const ok = await fetch(base + '/ping', { signal: ctl.signal, mode: 'no-cors' }).then(() => true).catch(() => false); // réponse quelconque = joignable
+      clearTimeout(tm);
       const jm = document.getElementById('join-msg');
       if (!ok) { jm.innerHTML = t('mp.noAnswer', { h: esc(h), ip: esc(h.split(':')[0]) }).replace(/, (\d\))/g, '<br>$1'); audio.deny?.(); return; }
       jm.textContent = t('mp.found');
@@ -419,8 +419,8 @@ const BUILD = 'v47';
     const tabs = [['mp-tab-host', 'mp-host'], ['mp-tab-join', 'mp-join']];
     for (const [t, pnl] of tabs) document.getElementById(t).onclick = () => { for (const [t2, p2] of tabs) { document.getElementById(t2).classList.toggle('on', t2 === t); document.getElementById(p2).classList.toggle('hidden', p2 !== pnl); } audio.init(); audio.ui(); };
     // adresses de ce PC (servies par OCTORAIL.exe) : Hamachi (25.x) en premier
-    fetch('/info').then(r => r.json()).then(i => { const ips = i.ips || [], ham = ips.find(a => a.startsWith('25.'));
-        document.getElementById('my-ips').textContent = ham || (ips.find(a => a.startsWith('192.168.')) || ips[0] || t('mp.noIp'));
+    fetch('/info').then(r => r.json()).then(i => { const ips = i.ips || [], ham = i.hamachi || ips.find(a => a.startsWith('25.')), lan = i.lan || ips.find(a => a !== ham);
+        document.getElementById('my-ips').textContent = ham && lan ? `${ham} (Hamachi) · ${lan} (${t('mp.lan')})` : ham || lan || t('mp.noIp');
         document.getElementById('my-ips').title = t('mp.otherIps') + ips.join(', ');
         if (!ham) document.getElementById('my-ips').insertAdjacentHTML('afterend', '<small style="display:block;opacity:.7">' + t('mp.noHamachi') + '</small>');
         if (i.desktop) { const fw = document.createElement('button'); fw.className = 'small'; fw.textContent = t('mp.fw'); fw.onclick = () => { fw.textContent = t('mp.fwConfirm'); fetch('/firewall').then(r => r.json()).then(o => { fw.textContent = o.ok ? t('mp.fwOk') : t('mp.fwNo'); }); }; document.getElementById('play-mp').before(fw); } })
@@ -513,7 +513,22 @@ function makeNameTag(name, color) {
 }
 function updatePlayersList() { ui.players([{ name: me.name, color: me.color }, ...[...remotes.values()].map(r => ({ name: r.name, color: r.color }))]); }
 netc.on('join', m => addRemote(m.id, m));
-netc.on('close', () => { if (started && netc.id) ui.toast(t('mp.lost')); });
+// connexion au salon perdue (Hamachi, wifi, PC en veille) : on continue en solo et on retente pendant une minute
+let session = null, retrying = false;
+netc.on('close', async () => {
+  if (!netc.id || !session || retrying) return;
+  retrying = true; const old = netc.id; while (!started) await new Promise(r => setTimeout(r, 300));   // coupure pendant l'entrée en jeu
+  for (const r of remotes.values()) { scene.remove(r.avatar); r.train.dispose(); } remotes.clear(); updatePlayersList(); ui.toast(t('mp.lost'));
+  for (let i = 0; i < 12 && !netc.online; i++) {
+    await new Promise(r => setTimeout(r, i ? 5000 : 1500));
+    const w = await netc.connect(session.room, { name: me.name, color: me.color }, session.host); if (!w) continue;
+    me.slot = w.slot; if (w.shared) S = mergeState(S, w.shared);
+    if (S.carrier === old) S.carrier = netc.id;   // on portait le Shérif : notre numéro de joueur a changé
+    for (const o of Array.isArray(w.others) ? w.others : []) addRemote(o.id, o);
+    pushShared(); refreshFinds(); refreshResources(); applyMods(); syncWagons(); ui.toast(t('mp.back', { n: remotes.size + 1 }));
+  }
+  if (!netc.online) ui.toast(t('mp.gone')); retrying = false;
+});
 // TAB : tableau des passagers (stats en direct)
 const tabEl = document.createElement('div'); tabEl.id = 'tabboard'; tabEl.className = 'panel hidden'; document.getElementById('hud').appendChild(tabEl);
 function renderTab() {
